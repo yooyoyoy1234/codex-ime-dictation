@@ -1,11 +1,12 @@
-# Codex IME Dictation for Mac
+# Codex IME Dictation
 
 保持速成，用 Codex 內置聽寫直接出字喺聊天草稿。Use native Codex dictation while keeping your usual keyboard input source. Tested with Hong Kong Quick Cangjie (速成).
 
-| Choose one Mac download | What you get |
+| Choose a download | What you get |
 | --- | --- |
-| [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/mac-beta-1/Codex-Dictation-Only-macOS.zip) | A small Codex skill that configures right Option for native dictation. |
-| [聽寫＋翻譯 · Full translation beta](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/mac-beta-1/Codex-IME-Dictation-6.2-beta.1-macOS.zip) | The same shortcut plus a Mac menu bar app for live screen translation and translated voice drafts. |
+| [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Codex-Dictation-Only-macOS.zip) | A small Codex skill that configures right Option for native dictation. |
+| [聽寫＋翻譯 · Full translation beta](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Codex-IME-Dictation-6.2-beta.1-macOS.zip) | The same shortcut plus a Mac menu bar app for live screen translation and translated voice drafts. |
+| [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
 ## 純聽寫點用
 
@@ -22,3 +23,9 @@ To install, extract the chosen ZIP and double-click **Install.command**. Quit an
 The companion app is ad-hoc signed for beta testing. macOS can ask you to approve screen capture or other permissions again after an update. The [English guide](full/Read%20Me.txt) explains the shortcuts and language controls. To build the companion app locally with a compatible Swift SDK, run `zsh full/codex-ime-dictation/scripts/build-relay.zsh` from the repository root.
 
 Independent community project for the Codex desktop app.
+
+## Windows x64 測試版
+
+適用於 Windows 10 2004 或更新版本嘅 x64 電腦。解壓整個 Windows ZIP，雙擊 **Install.cmd**。首次設定按 Windows 顯示語言預選閱讀同回覆語言。右 Ctrl＋右 Alt 圈選畫面，喺輸入框按住右 Win＋右 Alt 講翻譯草稿。Windows 版用自己嘅本機模型。見[Windows 使用說明](windows/使用說明.txt)。
+
+The Windows OCR and translation engines have been exercised on test images using the bundled models on a Mac. Windows installation, global shortcuts, microphone capture and draft insertion still need testing on a Windows PC. [Report your result](https://github.com/yooyoyoy1234/codex-ime-dictation/issues) with your Windows version, keyboard layout, app and which step worked or failed.

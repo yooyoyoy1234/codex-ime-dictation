@@ -1,0 +1,218 @@
+{
+  "ar": {
+    "Translation languages": "لغات الترجمة",
+    "Read in": "لغة القراءة",
+    "Reply in": "لغة الرد",
+    "Save": "حفظ"
+  },
+  "ca": {
+    "Translation languages": "Llengües de traducció",
+    "Read in": "Llengua de lectura",
+    "Reply in": "Llengua de resposta",
+    "Save": "Desa"
+  },
+  "cs": {
+    "Translation languages": "Jazyky překladu",
+    "Read in": "Jazyk čtení",
+    "Reply in": "Jazyk odpovědi",
+    "Save": "Uložit"
+  },
+  "da": {
+    "Translation languages": "Oversættelsessprog",
+    "Read in": "Læs på",
+    "Reply in": "Svar på",
+    "Save": "Gem"
+  },
+  "de": {
+    "Translation languages": "Übersetzungssprachen",
+    "Read in": "Lesen auf",
+    "Reply in": "Antworten auf",
+    "Save": "Sichern"
+  },
+  "el": {
+    "Translation languages": "Γλώσσες μετάφρασης",
+    "Read in": "Γλώσσα ανάγνωσης",
+    "Reply in": "Γλώσσα απάντησης",
+    "Save": "Αποθήκευση"
+  },
+  "en": {
+    "Translation languages": "Translation languages",
+    "Read in": "Read in",
+    "Reply in": "Reply in",
+    "Save": "Save"
+  },
+  "es": {
+    "Translation languages": "Idiomas de traducción",
+    "Read in": "Leer en",
+    "Reply in": "Responder en",
+    "Save": "Guardar"
+  },
+  "fi": {
+    "Translation languages": "Käännöskielet",
+    "Read in": "Lukukieli",
+    "Reply in": "Vastauskieli",
+    "Save": "Tallenna"
+  },
+  "fr": {
+    "Translation languages": "Langues de traduction",
+    "Read in": "Langue de lecture",
+    "Reply in": "Langue de réponse",
+    "Save": "Enregistrer"
+  },
+  "he": {
+    "Translation languages": "שפות התרגום",
+    "Read in": "שפת קריאה",
+    "Reply in": "שפת תשובה",
+    "Save": "שמירה"
+  },
+  "hi": {
+    "Translation languages": "अनुवाद की भाषाएँ",
+    "Read in": "पढ़ने की भाषा",
+    "Reply in": "जवाब की भाषा",
+    "Save": "सहेजें"
+  },
+  "hr": {
+    "Translation languages": "Jezici prijevoda",
+    "Read in": "Jezik čitanja",
+    "Reply in": "Jezik odgovora",
+    "Save": "Spremi"
+  },
+  "hu": {
+    "Translation languages": "Fordítási nyelvek",
+    "Read in": "Olvasás nyelve",
+    "Reply in": "Válasz nyelve",
+    "Save": "Mentés"
+  },
+  "id": {
+    "Translation languages": "Bahasa terjemahan",
+    "Read in": "Bahasa untuk membaca",
+    "Reply in": "Bahasa untuk membalas",
+    "Save": "Simpan"
+  },
+  "it": {
+    "Translation languages": "Lingue di traduzione",
+    "Read in": "Leggi in",
+    "Reply in": "Rispondi in",
+    "Save": "Salva"
+  },
+  "ja": {
+    "Translation languages": "翻訳言語",
+    "Read in": "読みたい言語",
+    "Reply in": "返信に使う言語",
+    "Save": "保存"
+  },
+  "ko": {
+    "Translation languages": "번역 언어",
+    "Read in": "읽을 언어",
+    "Reply in": "답장할 언어",
+    "Save": "저장"
+  },
+  "ms": {
+    "Translation languages": "Bahasa terjemahan",
+    "Read in": "Bahasa untuk dibaca",
+    "Reply in": "Bahasa untuk membalas",
+    "Save": "Simpan"
+  },
+  "nb": {
+    "Translation languages": "Oversettelsesspråk",
+    "Read in": "Les på",
+    "Reply in": "Svar på",
+    "Save": "Lagre"
+  },
+  "nl": {
+    "Translation languages": "Vertaaltalen",
+    "Read in": "Lezen in",
+    "Reply in": "Antwoorden in",
+    "Save": "Bewaar"
+  },
+  "pl": {
+    "Translation languages": "Języki tłumaczenia",
+    "Read in": "Język czytania",
+    "Reply in": "Język odpowiedzi",
+    "Save": "Zachowaj"
+  },
+  "pt-BR": {
+    "Translation languages": "Idiomas de tradução",
+    "Read in": "Ler em",
+    "Reply in": "Responder em",
+    "Save": "Salvar"
+  },
+  "pt-PT": {
+    "Translation languages": "Idiomas de tradução",
+    "Read in": "Ler em",
+    "Reply in": "Responder em",
+    "Save": "Guardar"
+  },
+  "ro": {
+    "Translation languages": "Limbi de traducere",
+    "Read in": "Limba de lectură",
+    "Reply in": "Limba răspunsului",
+    "Save": "Salvează"
+  },
+  "ru": {
+    "Translation languages": "Языки перевода",
+    "Read in": "Язык чтения",
+    "Reply in": "Язык ответа",
+    "Save": "Сохранить"
+  },
+  "sk": {
+    "Translation languages": "Jazyky prekladu",
+    "Read in": "Jazyk čítania",
+    "Reply in": "Jazyk odpovede",
+    "Save": "Uložiť"
+  },
+  "sl": {
+    "Translation languages": "Jeziki prevajanja",
+    "Read in": "Jezik branja",
+    "Reply in": "Jezik odgovora",
+    "Save": "Shrani"
+  },
+  "sv": {
+    "Translation languages": "Översättningsspråk",
+    "Read in": "Läs på",
+    "Reply in": "Svara på",
+    "Save": "Spara"
+  },
+  "th": {
+    "Translation languages": "ภาษาสำหรับแปล",
+    "Read in": "ภาษาที่ใช้อ่าน",
+    "Reply in": "ภาษาที่ใช้ตอบ",
+    "Save": "บันทึก"
+  },
+  "tr": {
+    "Translation languages": "Çeviri dilleri",
+    "Read in": "Okuma dili",
+    "Reply in": "Yanıt dili",
+    "Save": "Kaydet"
+  },
+  "uk": {
+    "Translation languages": "Мови перекладу",
+    "Read in": "Мова читання",
+    "Reply in": "Мова відповіді",
+    "Save": "Зберегти"
+  },
+  "vi": {
+    "Translation languages": "Ngôn ngữ dịch",
+    "Read in": "Ngôn ngữ để đọc",
+    "Reply in": "Ngôn ngữ trả lời",
+    "Save": "Lưu"
+  },
+  "zh-HK": {
+    "Translation languages": "翻譯語言",
+    "Read in": "我想睇",
+    "Reply in": "我想用嚟覆",
+    "Save": "儲存"
+  },
+  "zh-Hans": {
+    "Translation languages": "翻译语言",
+    "Read in": "阅读语言",
+    "Reply in": "回复语言",
+    "Save": "保存"
+  },
+  "zh-Hant": {
+    "Translation languages": "翻譯語言",
+    "Read in": "閱讀語言",
+    "Reply in": "回覆語言",
+    "Save": "儲存"
+  }
+}
