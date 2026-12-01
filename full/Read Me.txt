@@ -1,4 +1,4 @@
-Codex Dictation Relay · Mac 6.2 Beta 2
+Codex Dictation Relay · Mac 6.2 Beta 3
 
 Extract the ZIP and double-click Install.command. The waveform in the menu bar opens the app.
 

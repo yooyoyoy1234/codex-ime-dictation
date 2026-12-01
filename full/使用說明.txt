@@ -1,4 +1,4 @@
-聽寫翻譯 · macOS 6.2 Beta 2
+聽寫翻譯 · macOS 6.2 Beta 3
 
 右 ⌃ Control ＋ 右 ⌥ Option　　圈選畫面翻譯，再撳一次停止
 右 ⌥ Option　　輸入原文

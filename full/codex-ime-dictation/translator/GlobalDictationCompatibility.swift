@@ -2,8 +2,7 @@ import AppKit
 import Carbon
 import CoreAudio
 
-// No input-source mutation is permitted until this particular gesture observed
-// a transition from inactive to active Codex audio input.
+// The caller supplies the recording signal for the active gesture.
 struct NativeDictationTiming {
     enum Phase { case armed, recording, ending, waitingForPaste, finished }
     enum Action: Equatable { case none, borrow, finish }
@@ -76,6 +75,7 @@ final class GlobalDictationCompatibility: NSObject {
     }
     private var monitor: Any?
     private var focusMonitor: Any?
+    private var weChatKeyTimer: Timer?
     private var timer: Timer?
     private var target: Target?
     private var pendingRestore: (Target, NativeInputLease)?
@@ -112,6 +112,7 @@ final class GlobalDictationCompatibility: NSObject {
                 name: NSWorkspace.didActivateApplicationNotification, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(willQuit),
                 name: NSApplication.willTerminateNotification, object: nil)
+            configureWeChatKeys()
         }
         return isEnabled
     }
@@ -122,6 +123,7 @@ final class GlobalDictationCompatibility: NSObject {
 
     func disable() {
         isEnabled = false
+        weChatKeyTimer?.invalidate(); weChatKeyTimer = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         NSWorkspace.shared.notificationCenter.removeObserver(self)
@@ -135,7 +137,27 @@ final class GlobalDictationCompatibility: NSObject {
     }
 
     @objc private func willQuit() { disable() }
+    private func configureWeChatKeys() {
+        let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.tencent.xinWeChat"
+        guard active else { weChatKeyTimer?.invalidate(); weChatKeyTimer = nil; return }
+        guard weChatKeyTimer == nil else { return }
+        rightDown = CGEventSource.flagsState(.combinedSessionState).rawValue & 0x40 != 0
+        let timer = Timer(timeInterval: 0.045, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.tencent.xinWeChat" else { return }
+                let flags = CGEventSource.flagsState(.combinedSessionState)
+                let mixed = !flags.intersection([.maskCommand,.maskControl,.maskShift,.maskSecondaryFn]).isEmpty || flags.rawValue & 0x20 != 0
+                let down = flags.rawValue & 0x40 != 0
+                if mixed && self.target?.weChatWindow != nil { self.finish() }
+                self.rightEdge(down: down, mixed: mixed, time: ProcessInfo.processInfo.systemUptime)
+            }
+        }
+        weChatKeyTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     @objc private func frontChanged() {
+        configureWeChatKeys()
         if let t = target, !sameWindow(t) { finish() }
         tryRestore()
         schedule()
@@ -153,7 +175,7 @@ final class GlobalDictationCompatibility: NSObject {
                 return
             }
             tryRestore()
-            guard pendingRestore == nil, codexInput() == false, let t = capture() else { return }
+            guard pendingRestore == nil, let t = capture(), t.weChatWindow != nil || codexInput() == false else { return }
             target = t
             if t.weChatWindow != nil {
                 focusMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
@@ -163,7 +185,7 @@ final class GlobalDictationCompatibility: NSObject {
             }
             clock = NativeDictationTiming(now: ProcessInfo.processInfo.systemUptime)
             schedule()
-        } else if time - pressTime >= 0.42 {
+        } else if target?.weChatWindow != nil || time - pressTime >= 0.42 {
             clock?.likelyStop()
             tick()
         }
@@ -174,7 +196,15 @@ final class GlobalDictationCompatibility: NSObject {
         guard isEnabled, let t = target, var timing = clock else { schedule(); return }
         guard sameWindow(t), (!leased || safeFocus(t)), let current = Self.currentSourceID(),
               current == (leased ? t.abcID : t.sourceID) else { finish(); return }
-        let action = timing.update(now: ProcessInfo.processInfo.systemUptime, microphone: codexInput(),
+        let now = ProcessInfo.processInfo.systemUptime
+        // CoreAudio can keep reporting active input after Codex dictation stops.
+        // In WeChat require a real solo hold, then use its release as the end.
+        var recording = codexInput()
+        if t.weChatWindow != nil {
+            if !rightDown && timing.phase == .armed { finish(); return }
+            if !rightDown || now - pressTime < 0.18 { recording = false }
+        }
+        let action = timing.update(now: now, microphone: recording,
                                    pasteboardCount: (leased || timing.phase == .recording) ? NSPasteboard.general.changeCount : 0)
         clock = timing
         // WeChat can omit its editable accessibility element. Let the input
