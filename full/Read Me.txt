@@ -1,0 +1,13 @@
+Codex Dictation Relay · Mac 6.2 Beta 1
+
+Extract the ZIP and double-click Install.command. The waveform in the menu bar opens the app.
+
+On your first launch, the language picker follows your Mac’s display language. Choose “Read in” for screen translations and “Reply in” for dictated drafts. Type to search or scroll the lists, then click Save. If you're upgrading, your existing choices carry over. Open “Translation languages…” in the waveform menu to change them.
+
+Press right Control + right Option and drag over some text. Translations appear over that area and follow changes. Press the same shortcut to stop.
+
+To try Japanese, open tests/JapaneseForm.png and select all six fields. Look for the departure station, arrival station, and reservation number on separate rows.
+
+Place the cursor in an editable field, then hold right Command + right Option while speaking. Release to insert the translation as a draft for review. You choose when to send it.
+
+“Try a sentence” previews a reply using language packs installed on your Mac. Open “More settings…” to choose your spoken language, set a known screen source language, or configure the optional Codex fallback. macOS asks for access when you enable the features that need it.
