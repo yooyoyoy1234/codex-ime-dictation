@@ -131,7 +131,7 @@ final class DraftDestination: NSObject {
         // targeted Paste uses its real keyboard responder without guessing a caret.
         return nil
     }
-    private static func frontWindowID(_ pid: pid_t) -> CGWindowID? {
+    static func frontWindowID(_ pid: pid_t) -> CGWindowID? {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly,.excludeDesktopElements],kCGNullWindowID)
                 as? [[String:Any]] else { return nil }
         return list.first(where: { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid &&

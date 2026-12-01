@@ -5,7 +5,7 @@
 | Choose a download | What you get |
 | --- | --- |
 | [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Codex-Dictation-Only-macOS.zip) | A small Codex skill that configures right Option for native dictation. |
-| [聽寫＋翻譯 · Full translation beta](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Codex-IME-Dictation-6.2-beta.1-macOS.zip) | The same shortcut plus a Mac menu bar app for live screen translation and translated voice drafts. |
+| [聽寫＋翻譯 · Full translation beta](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-2/Codex-IME-Dictation-6.2-beta.2-macOS.zip) | The same shortcut plus a Mac menu bar app for live screen translation and translated voice drafts. |
 | [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
 ## 純聽寫點用
@@ -17,6 +17,8 @@
 To install, extract the chosen ZIP and double-click **Install.command**. Quit and reopen the Codex desktop app, enable global dictation in Codex settings, focus the composer and tap **right Option** to start and finish. To restore the previous shortcut, ask Codex to use the installed skill to undo the change.
 
 ## 完整翻譯版
+
+Mac 6.2 Beta 2 加入微信速成相容處理。喺微信輸入框長按右 Option 講原文，放手後睇草稿。微信實機出字同自動還原速成仍待確認。
 
 用選單列波形分開揀畫面同回覆語言。右 **Control＋右 Option** 圈選或停止畫面翻譯。喺文字框按住右 **Command＋右 Option** 講嘢，放手輸入翻譯草稿。普通本機翻譯需要 macOS 26 或以上，同已安裝嘅相應語言包。其他選擇及使用 Codex 帳戶補譯時會分享嘅資料，見[完整說明](full/使用說明.txt)。
 

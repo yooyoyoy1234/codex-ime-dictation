@@ -100,7 +100,7 @@ for rel in "${files[@]}"; do
 done
 valid_app "$pkg/$bundle" || fail "安裝包缺少有效嘅 $bundle。請先解壓整個 ZIP。"
 release=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$pkg/$bundle/Contents/Info.plist")
-[[ $release == 14 ]] || fail 'Please extract the complete 6.2 Beta 1 Mac package before installing.'
+[[ $release == 15 ]] || fail 'Please extract the complete 6.2 Beta 2 Mac package before installing.'
 /bin/mkdir -p "${dest:h}" "${app:h}"
 lock="${dest:h}/.install-$skill.lock"
 /bin/mkdir "$lock" 2>/dev/null || fail "安裝位置暫時未能使用。請等上一次安裝完成，再檢查 $lock。"

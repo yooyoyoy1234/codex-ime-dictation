@@ -66,14 +66,16 @@ final class GlobalDictationCompatibility: NSObject {
     private struct Target {
         let app: NSRunningApplication
         let root: AXUIElement
-        let window: AXUIElement
-        let field: AXUIElement
+        let window: AXUIElement?
+        let weChatWindow: CGWindowID?
+        let field: AXUIElement?
         let source: TISInputSource
         let sourceID: String
         let abc: TISInputSource
         let abcID: String
     }
     private var monitor: Any?
+    private var focusMonitor: Any?
     private var timer: Timer?
     private var target: Target?
     private var pendingRestore: (Target, NativeInputLease)?
@@ -153,6 +155,12 @@ final class GlobalDictationCompatibility: NSObject {
             tryRestore()
             guard pendingRestore == nil, codexInput() == false, let t = capture() else { return }
             target = t
+            if t.weChatWindow != nil {
+                focusMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
+                    if event.type == .keyDown, event.keyCode == 9, event.modifierFlags.contains(.command) { return }
+                    Task { @MainActor in self?.finish() }
+                }
+            }
             clock = NativeDictationTiming(now: ProcessInfo.processInfo.systemUptime)
             schedule()
         } else if time - pressTime >= 0.42 {
@@ -169,10 +177,15 @@ final class GlobalDictationCompatibility: NSObject {
         let action = timing.update(now: ProcessInfo.processInfo.systemUptime, microphone: codexInput(),
                                    pasteboardCount: (leased || timing.phase == .recording) ? NSPasteboard.general.changeCount : 0)
         clock = timing
+        // WeChat can omit its editable accessibility element. Let the input
+        // method settle while the confirmed native recording is still active.
+        if t.weChatWindow != nil, !leased, timing.phase == .recording, safeFocus(t),
+           TISSelectInputSource(t.abc) == noErr { leased = true }
         switch action {
         case .none: return
         case .finish: finish()
         case .borrow:
+            if leased { return }
             guard sameWindow(t), safeFocus(t), Self.currentSourceID() == t.sourceID else { finish(); return }
             if TISSelectInputSource(t.abc) == noErr {
                 leased = true
@@ -184,6 +197,7 @@ final class GlobalDictationCompatibility: NSObject {
         if leased, let t = target {
             pendingRestore = (t, NativeInputLease(original: t.sourceID, borrowed: t.abcID))
         }
+        if let focusMonitor { NSEvent.removeMonitor(focusMonitor); self.focusMonitor = nil }
         target = nil; clock = nil; leased = false
         tryRestore()
         schedule()
@@ -192,9 +206,9 @@ final class GlobalDictationCompatibility: NSObject {
     private func tryRestore() {
         guard let (t, lease) = pendingRestore else { return }
         if t.app.isTerminated { pendingRestore = nil; return }
-        if NSWorkspace.shared.frontmostApplication?.processIdentifier == t.app.processIdentifier {
+        if let window = t.window, NSWorkspace.shared.frontmostApplication?.processIdentifier == t.app.processIdentifier {
             var role: CFTypeRef?
-            if AXUIElementCopyAttributeValue(t.window, kAXRoleAttribute as CFString, &role) == .invalidUIElement {
+            if AXUIElementCopyAttributeValue(window, kAXRoleAttribute as CFString, &role) == .invalidUIElement {
                 pendingRestore = nil
                 return
             }
@@ -220,14 +234,18 @@ final class GlobalDictationCompatibility: NSObject {
     }
 
     private func sameWindow(_ t: Target) -> Bool {
-        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == t.app.processIdentifier,
-              let current = Self.axElement(t.root, kAXFocusedWindowAttribute) else { return false }
-        return CFEqual(current, t.window)
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == t.app.processIdentifier else { return false }
+        if let id = t.weChatWindow { return DraftDestination.frontWindowID(t.app.processIdentifier) == id }
+        guard let window = t.window, let current = Self.axElement(t.root, kAXFocusedWindowAttribute) else { return false }
+        return CFEqual(current, window)
     }
 
     private func safeFocus(_ t: Target) -> Bool {
-        guard !IsSecureEventInputEnabled(), let field = Self.axElement(t.root, kAXFocusedUIElementAttribute),
-              CFEqual(field, t.field) else { return false }
+        guard !IsSecureEventInputEnabled() else { return false }
+        let current = Self.axElement(t.root, kAXFocusedUIElementAttribute)
+        guard let field = current, let original = t.field else { return current == nil && t.field == nil && t.weChatWindow != nil }
+        guard CFEqual(field, original) else { return false }
+        if t.weChatWindow != nil { return Self.weChatField(field) }
         return Self.ordinaryField(field) && !Self.hasMarkedText(field)
     }
 
@@ -249,9 +267,23 @@ final class GlobalDictationCompatibility: NSObject {
               let abcID = Self.sourceID(abc), current != abcID else { return nil }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.15)
-        guard let window = Self.axElement(root, kAXFocusedWindowAttribute),
-              let field = Self.axElement(root, kAXFocusedUIElementAttribute), Self.ordinaryField(field), !Self.hasMarkedText(field) else { return nil }
-        return Target(app: app, root: root, window: window, field: field, source: source, sourceID: current, abc: abc, abcID: abcID)
+        let window = Self.axElement(root, kAXFocusedWindowAttribute)
+        let field = Self.axElement(root, kAXFocusedUIElementAttribute)
+        let weChatWindow = id == "com.tencent.xinWeChat" ? DraftDestination.frontWindowID(app.processIdentifier) : nil
+        if weChatWindow != nil {
+            if let field, !Self.weChatField(field) { return nil }
+        } else {
+            guard window != nil, let field, Self.ordinaryField(field), !Self.hasMarkedText(field) else { return nil }
+        }
+        return Target(app: app, root: root, window: window, weChatWindow: weChatWindow, field: field,
+                      source: source, sourceID: current, abc: abc, abcID: abcID)
+    }
+
+    private static func weChatField(_ field: AXUIElement) -> Bool {
+        guard !hasMarkedText(field), axRead(field, "AXProtectedContent") as? Bool != true,
+              !(axRead(field, kAXSubroleAttribute) as? String ?? "").lowercased().contains("secure") else { return false }
+        let role = axRead(field, kAXRoleAttribute) as? String ?? ""
+        return ordinaryField(field) || ["AXGroup", "AXWindow", "AXWebArea", "AXScrollArea", "AXUnknown"].contains(role)
     }
 
     private static func axRead(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
