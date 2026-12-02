@@ -1,4 +1,6 @@
-聽寫翻譯 · macOS 6.2 Beta 11
+聽寫翻譯 · macOS 6.2 Beta 12
+
+想自動辨認更多常用語言（例如西班牙文、法文、日文同韓文），裝好 Homebrew 後用終端機喺解壓資料夾執行 zsh codex-ime-dictation/scripts/install-voice-languages.zsh。約 574 MB 模型只需下載一次，語音在本機辨識。「對方講」揀自動。翻譯沿用「我想睇」設定。
 
 右 ⌃ Control ＋ 右 ⌥ Option　　圈選畫面翻譯，再撳一次停止
 右 ⌥ Option　　輸入原文

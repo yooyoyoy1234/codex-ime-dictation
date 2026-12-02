@@ -68,7 +68,12 @@ import OSLog
         func button(_ b:NSButton,_ title:String,_ action:Selector) { b.title = RelayUI.text(title); b.target = self; b.action = action; b.bezelStyle = .rounded; b.controlSize = .small }
         let name = NSTextField(labelWithString:RelayUI.text("Sender’s language"))
         name.font = .systemFont(ofSize:11)
-        let locales = HoldSpeech.availableLocales
+        var locales = HoldSpeech.availableLocales
+        if MultilingualVoice.installed != nil {
+            for code in MultilingualVoice.common where !locales.contains(where: { $0.language.languageCode?.identifier == code }) {
+                locales.append(Locale(identifier: code))
+            }
+        }
         options = locales.map { ((RelayUI.displayLocale.localizedString(forIdentifier:$0.identifier) ?? $0.identifier) + " · " + $0.identifier.replacingOccurrences(of:"_",with:"-"),$0) }
             .sorted { $0.0.localizedStandardCompare($1.0) == .orderedAscending }
         let auto = RelayUI.text("Automatic (on-device)")
@@ -309,12 +314,21 @@ import OSLog
         phase = .recognizing; status(language == nil ? "Identifying the spoken language…" : "Transcribing…"); update()
         work = Task { [weak self] in
             do {
+                var localResult: (Locale, String)?
+                if !online, let engine = MultilingualVoice.installed {
+                    localResult = try? await engine.recognize(url, language: language)
+                    try Task.checkCancellation()
+                }
                 let locale: Locale
-                if let language { locale = language } else { locale = try await VoiceMessageSpeech.detect(url) }
+                if let result = localResult { locale = result.0 }
+                else if let language { locale = language }
+                else { locale = try await VoiceMessageSpeech.detect(url) }
                 try Task.checkCancellation(); guard let self, self.session == id else { return }
                 self.sourceLabel.stringValue = RelayUI.text("Transcript")+" · "+(RelayUI.displayLocale.localizedString(forIdentifier:locale.identifier) ?? locale.identifier)
                 self.status("Transcribing…"); self.update()
-                let words = try await VoiceMessageSpeech.transcribe(url,locale:locale,allowAppleService:online)
+                let words: String
+                if let result = localResult { words = result.1 }
+                else { words = try await VoiceMessageSpeech.transcribe(url,locale:locale,allowAppleService:online) }
                 try Task.checkCancellation(); guard self.session == id else { return }
                 self.original.string = words; self.phase = .translating; self.status("Translating…"); self.update()
                 do {

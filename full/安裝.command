@@ -13,11 +13,11 @@ dest="${skills:a}/$skill"
 bundle='Codex Dictation Relay.app'
 app="${apps:a}/$bundle"
 receipt=.codex-ime-installed.sha256
-files=(SKILL.md agents/openai.yaml scripts/agent_bridge.py scripts/keymap.js scripts/setup.zsh scripts/build-relay.zsh
+files=(SKILL.md agents/openai.yaml scripts/agent_bridge.py scripts/keymap.js scripts/setup.zsh scripts/build-relay.zsh scripts/install-voice-languages.zsh
        translator/RelayApp.swift translator/RegionOverlay.swift translator/LiveScreenTranslation.swift translator/ScreenTranslation.swift translator/SpeechRevision.swift translator/TargetLanguagePicker.swift translator/TranslationEngine.swift
        translator/CodexTranslation.swift translator/DraftDestination.swift translator/GlobalDictationCompatibility.swift
        translator/HoldSpeech.swift translator/RightHandShortcut.swift translator/ScreenReader.swift translator/WelcomeWindow.swift
-       translator/VoiceMessageAudio.swift translator/WhatsAppVoice.swift translator/VoiceMessageDownload.swift translator/VoiceMessageArchive.swift translator/IncomingVoice.swift translator/VoiceMessageBubble.swift translator/VoiceMessageWindow.swift)
+       translator/VoiceMessageAudio.swift translator/MultilingualVoice.swift translator/WhatsAppVoice.swift translator/VoiceMessageDownload.swift translator/VoiceMessageArchive.swift translator/IncomingVoice.swift translator/VoiceMessageBubble.swift translator/VoiceMessageWindow.swift)
 [[ -d "$src/translator/Localizations" && ! -L "$src/translator/Localizations" ]] || fail 'Missing localization resources.'
 for resource in "$src"/translator/Localizations/*.strings; do
   files+=("translator/Localizations/${resource:t}")
@@ -101,7 +101,7 @@ for rel in "${files[@]}"; do
 done
 valid_app "$pkg/$bundle" || fail "安裝包缺少有效嘅 $bundle。請先解壓整個 ZIP。"
 release=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$pkg/$bundle/Contents/Info.plist")
-[[ $release == 25 ]] || fail 'Please extract the complete 6.2 Beta 11 Mac package before installing.'
+[[ $release == 26 ]] || fail 'Please extract the complete 6.2 Beta 12 Mac package before installing.'
 /bin/mkdir -p "${dest:h}" "${app:h}"
 lock="${dest:h}/.install-$skill.lock"
 /bin/mkdir "$lock" 2>/dev/null || fail "安裝位置暫時未能使用。請等上一次安裝完成，再檢查 $lock。"

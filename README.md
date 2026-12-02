@@ -5,7 +5,7 @@
 | Choose a download | What you get |
 | --- | --- |
 | [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Codex-Dictation-Only-macOS.zip) | A small Codex skill that configures right Option for native dictation. |
-| [聽寫＋翻譯 · Mac Beta 11](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-11/Codex-IME-Dictation-6.2-Beta-11-Mac-Trial.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
+| [聽寫＋翻譯 · Mac Beta 12](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-12/Codex-IME-Dictation-6.2-Beta-12-Mac-Trial.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
 | [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
 ## 純聽寫點用
@@ -18,7 +18,15 @@ To install, extract the chosen ZIP and double-click **Install.command**. Quit an
 
 ## 完整翻譯版
 
-**Mac 6.2 Beta 11** 可以喺 WhatsApp 語音泡泡下面睇譯文，唔使播錄音。喺選單列波形開啟「自動翻譯新收到嘅 WhatsApp 語音」，打開對話，見到新收到嘅語音就會自動翻譯。舊語音可以移滑鼠上去撳「譯」。譯過嘅語音會喺你部 Mac 按對話分夾儲存。第一次取得音檔時，WhatsApp 儲存選單可能會短暫出現。
+**Mac 6.2 Beta 12** 可以喺 WhatsApp 語音泡泡下面睇譯文，唔使播錄音。喺選單列波形開啟「自動翻譯新收到嘅 WhatsApp 語音」，打開對話，見到新收到嘅語音就會自動翻譯。舊語音可以移滑鼠上去撳「譯」。譯過嘅語音會喺你部 Mac 按對話分夾儲存。第一次取得音檔時，WhatsApp 儲存選單可能會短暫出現。
+
+Beta 12 新增可選嘅本機多語言辨識。裝好 Homebrew 後，喺解壓資料夾執行下面指令，一次下載約 574 MB 嘅 Whisper 模型。將「對方講」設為「自動（本機辨識）」，收到西班牙文、法文、日文等語音時，就可以沿用「我想睇」嘅語言出譯文。本機翻譯需要相應語言組合。
+
+```sh
+zsh codex-ime-dictation/scripts/install-voice-languages.zsh
+```
+
+如果助手未能辨認目前對話，語音泡泡可能顯示「再試」。請保持該對話開啟，再按一次。
 
 [第一次安裝同試用](full/由此開始%20-%20快速使用說明.txt) · [English setup and WhatsApp guide](full/Read%20Me.txt)
 
