@@ -23,7 +23,11 @@ enum DraftTranslation {
         case .pair(let from, let to):
             #if canImport(Translation) && compiler(>=6.2)
             if #available(macOS 26.0, *) {
-                return try await Installed.shared.single(text, from: from, to: to)
+                let value = try await Installed.shared.single(text, from: from, to: to, speech: spokenLocale != nil)
+                if screenSource != nil, let issue = SpeechRevision.screenIssue(value, source: text, target: target) {
+                    return try await SpeechRevision.repairCaption(value, source: text, from: Locale(identifier: from.maximalIdentifier), target: target, issue: issue)
+                }
+                return value
             }
             #endif
             throw LocalError("呢個版本嘅本機翻譯需要 macOS 26 或以上。")
@@ -71,6 +75,12 @@ enum DraftTranslation {
         var groups: [(from: Locale.Language, to: Locale.Language, texts: [String])] = []
         for item in input {
             if Task.isCancelled { return }
+            // A booking reference or a standalone bullet has no language to detect.
+            if !item.text.unicodeScalars.contains(where: CharacterSet.letters.contains) ||
+                item.text.range(of: #"^[A-Za-z]{1,8}-[0-9]{2,}$"#, options: .regularExpression) != nil {
+                received(item.text, item.text)
+                continue
+            }
             switch try? route(item.text, to: target, spokenLocale: nil, screenSource: item.source) {
             case .ready(let value): received(item.text, value)
             case .pair(let from, let to):
@@ -82,9 +92,22 @@ enum DraftTranslation {
         }
         #if canImport(Translation) && compiler(>=6.2)
         if #available(macOS 26.0, *) {
+            var review: [(source: String, draft: String, from: Locale, issue: String)] = []
             for group in groups {
                 if Task.isCancelled { return }
-                try? await Installed.shared.batch(group.texts, from: group.from, to: group.to, received: received)
+                try? await Installed.shared.batch(group.texts, from: group.from, to: group.to) { source, draft in
+                    if let issue = SpeechRevision.screenIssue(draft, source: source, target: target) {
+                        review.append((source, draft, Locale(identifier: group.from.maximalIdentifier), issue))
+                    } else { received(source, draft) }
+                }
+            }
+            // Show ready rows immediately. Only a suspect paragraph waits for the local editor.
+            for item in review {
+                if Task.isCancelled { return }
+                if let value = try? await SpeechRevision.repairCaption(item.draft, source: item.source, from: item.from,
+                                                                        target: target, issue: item.issue) {
+                    received(item.source, value)
+                }
             }
         }
         #endif
@@ -179,15 +202,17 @@ enum DraftTranslation {
             if let index = sessions.firstIndex(where: { $0.key == key }) {
                 let hit = sessions.remove(at: index); sessions.append(hit); return hit.session
             }
-            var fast: TranslationSession?
+            var preferred: TranslationSession?
             #if compiler(>=6.3)
-            if #available(macOS 26.4, *), lane == "screen",
-               await LanguageAvailability(preferredStrategy: .lowLatency).status(from: from, to: to) == .installed {
-                fast = TranslationSession(installedSource: from, target: to, preferredStrategy: .lowLatency)
+            if #available(macOS 26.4, *), lane == "screen" || lane == "speech" {
+                let strategy: TranslationSession.Strategy = lane == "speech" ? .highFidelity : .lowLatency
+                if await LanguageAvailability(preferredStrategy: strategy).status(from: from, to: to) == .installed {
+                    preferred = TranslationSession(installedSource: from, target: to, preferredStrategy: strategy)
+                }
             }
             #endif
             let value: TranslationSession
-            if let fast { value = fast }
+            if let preferred { value = preferred }
             else {
                 let languages = await availability.supportedLanguages
                 guard let source = languages.first(where: { $0.minimalIdentifier == from.minimalIdentifier }),
@@ -204,8 +229,8 @@ enum DraftTranslation {
             return value
         }
 
-        func single(_ text: String, from: Locale.Language, to: Locale.Language) async throws -> String {
-            let engine = try await session(from: from, to: to, lane: "text")
+        func single(_ text: String, from: Locale.Language, to: Locale.Language, speech: Bool) async throws -> String {
+            let engine = try await session(from: from, to: to, lane: speech ? "speech" : "text")
             do {
                 try Task.checkCancellation()
                 let value = try await engine.translate(text).targetText
@@ -232,7 +257,7 @@ enum DraftTranslation {
             // Some system models reject an individual member of a batch. Recover the remaining paragraphs separately.
             for i in texts.indices where !completed.contains(i) {
                 try Task.checkCancellation()
-                if let value = try? await single(texts[i], from: from, to: to) { await received(texts[i], value) }
+                if let value = try? await single(texts[i], from: from, to: to, speech: false) { await received(texts[i], value) }
             }
         }
     }

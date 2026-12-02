@@ -85,14 +85,7 @@ final class DraftDestination: NSObject {
         else { throw DeliveryError.noEditor }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.25)
-        var focus = element(root,kAXFocusedUIElementAttribute)
-        if focus.map(isText) != true, let url = app.bundleURL,
-           FileManager.default.fileExists(atPath:url.appendingPathComponent("Contents/Frameworks/Electron Framework.framework").path) {
-            if AXUIElementSetAttributeValue(root,"AXManualAccessibility" as CFString,kCFBooleanTrue) == .success {
-                focus = element(root,kAXFocusedUIElementAttribute)
-            }
-        }
-        let editor = try checkedEditor(focus)
+        let editor = try focusedEditor(root, preparing: app)
         let win = element(root,kAXFocusedWindowAttribute)
         let number = win == nil ? frontWindowID(app.processIdentifier) : nil
         guard win != nil || number != nil || editor != nil else { throw DeliveryError.noEditor }
@@ -100,6 +93,16 @@ final class DraftDestination: NSObject {
                                       caret:editor.flatMap { selection($0)?.location })
         try target.verifyDestination()
         return target
+    }
+
+    static func focusedEditor(_ root: AXUIElement, preparing app: NSRunningApplication? = nil) throws -> AXUIElement? {
+        var focus = element(root,kAXFocusedUIElementAttribute)
+        if focus.map(isText) != true, let url = app?.bundleURL,
+           FileManager.default.fileExists(atPath:url.appendingPathComponent("Contents/Frameworks/Electron Framework.framework").path),
+           AXUIElementSetAttributeValue(root,"AXManualAccessibility" as CFString,kCFBooleanTrue) == .success {
+            focus = element(root,kAXFocusedUIElementAttribute)
+        }
+        return try checkedEditor(focus)
     }
 
     private static func isText(_ e: AXUIElement) -> Bool {

@@ -74,7 +74,26 @@ enum ScreenAndSpeechTest {
         precondition(prepared("口語嘅雨景，仲有窗外嘅雨景。") == "口語嘅語境，仲有窗外嘅雨景。")
         precondition(!SpeechRevision.isSuitable("師兄、個功能而家用得喇。", original: "師兄，個功能而家用得喇。",
                     prepared: "師兄，個功能而家用得喇。", code: "ja", sameLanguage: false))
+        let neutral = "師兄，你而家做緊嘢呀？"
+        let sample = TranslationInput(text: neutral, target: "Japanese", spokenLocale: "zh-HK", tone: .polite)
+        precondition(!SpeechRevision.isSuitable("仕事をさせられているんですね。", original: neutral, prepared: neutral, code: "ja", sameLanguage: false))
+        precondition(SpeechRevision.japaneseReviewIssue("先輩、今仕事中ですか？", input: sample) != nil)
+        var school = sample; school.previousUtterance = "佢係大我一屆嘅學長。"
+        precondition(SpeechRevision.japaneseReviewIssue("先輩、今仕事中ですか？", input: school) == nil)
+        let date = "唔係今日，係聽日三點，號碼係AB-317。"
+        precondition(!SpeechRevision.isSuitable("今日はありません。明日3時です。予約番号はAB-317です。", original: date, prepared: date, code: "ja", sameLanguage: false))
+        precondition(!SpeechRevision.isSuitable("今日ではなく、明日の3時です。", original: date, prepared: date, code: "ja", sameLanguage: false))
+        precondition(SpeechRevision.isSuitable("今日ではなく、明日の3時です。番号はAB-317です。", original: date, prepared: date, code: "ja", sameLanguage: false))
+        precondition(SpeechRevision.unquotedMessage("「今、仕事中？」", source: neutral) == "今、仕事中？")
+        precondition(SpeechRevision.unquotedMessage("「今、仕事中？」", source: "「返緊工？」") == "「今、仕事中？」")
         let ja = LanguageChoice(name: "日本語（日文）", code: "ja")
+        let risky = "返信する際は丁寧な口調でください。"
+        let source = "Use a polite tone when replying."
+        guard let issue = SpeechRevision.screenIssue(risky, source: source, target: ja) else { fatalError("Missing predicate accepted") }
+        let repaired = try await SpeechRevision.repairCaption(risky, source: source, from: Locale(identifier:"en"), target: ja, issue: issue)
+        precondition(repaired == "返信する際は丁寧な口調でお願いします。")
+        precondition(SpeechRevision.screenIssue("よく読んでください。", source: "Please read carefully.", target: ja) == nil)
+        precondition(!SpeechRevision.fitsCaption("返信に必要な手順を説明します。\n1. あいさつ。\n2. お礼。", draft: risky))
         if !CommandLine.arguments.contains("--semantic") {
             let english = try await ScreenText.recognize(fixture("Where is the station?"))
             precondition(english.contains("Where is the station"))

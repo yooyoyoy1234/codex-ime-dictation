@@ -188,7 +188,7 @@ final class HoldSpeech {
         SFSpeechRecognizer.supportedLocales().sorted { $0.identifier < $1.identifier }
     }
 
-    private static func recognizer(for locale: Locale) -> SFSpeechRecognizer? {
+    static func recognizer(for locale: Locale) -> SFSpeechRecognizer? {
         func normalized(_ id: String) -> String { id.replacingOccurrences(of: "_", with: "-").lowercased() }
         let requested = normalized(locale.identifier)
         let key = ["yue", "yue-hk", "yue-hant-hk", "zh-hant-hk"].contains(requested) ? "zh-hk" : requested
@@ -208,6 +208,10 @@ final class HoldSpeech {
         guard microphoneAllowed else {
             throw Issue("請喺「系統設定 → 私隱與保安 → 咪高峰」容許「聽寫翻譯」收音。")
         }
+        try await requestRecognitionPermission()
+    }
+
+    static func requestRecognitionPermission() async throws {
         try Task.checkCancellation()
         var speech = SFSpeechRecognizer.authorizationStatus()
         if speech == .notDetermined {

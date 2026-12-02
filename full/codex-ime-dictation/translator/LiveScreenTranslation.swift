@@ -22,6 +22,38 @@ private func samePixels(_ a: CVPixelBuffer, _ b: CVPixelBuffer) -> Bool {
     return true
 }
 
+// Hide a moved or changed caption as soon as a new frame arrives. OCR can
+// take longer than a scroll gesture. Sparse samples of the source rows also
+// let unchanged paragraphs stay on screen when only a caret or button moves.
+func stableCaptions(_ rows: [ScreenLine], from before: CVPixelBuffer, to after: CVPixelBuffer) -> [ScreenLine] {
+    let width = CVPixelBufferGetWidth(before), height = CVPixelBufferGetHeight(before)
+    guard !rows.isEmpty, width == CVPixelBufferGetWidth(after), height == CVPixelBufferGetHeight(after),
+          CVPixelBufferLockBaseAddress(before, .readOnly) == kCVReturnSuccess else { return [] }
+    defer { CVPixelBufferUnlockBaseAddress(before, .readOnly) }
+    guard CVPixelBufferLockBaseAddress(after, .readOnly) == kCVReturnSuccess else { return [] }
+    defer { CVPixelBufferUnlockBaseAddress(after, .readOnly) }
+    guard let a = CVPixelBufferGetBaseAddress(before)?.assumingMemoryBound(to: UInt8.self),
+          let b = CVPixelBufferGetBaseAddress(after)?.assumingMemoryBound(to: UInt8.self) else { return [] }
+    let strideA = CVPixelBufferGetBytesPerRow(before), strideB = CVPixelBufferGetBytesPerRow(after)
+    return rows.filter { line in
+        line.sourceBands.allSatisfy { band in
+            var changed = 0
+            for row in 0..<5 {
+                let y = min(height-1, max(0, Int((1 - band.box.maxY + (CGFloat(row)+0.5)/5 * band.box.height) * CGFloat(height))))
+                for column in 0..<32 {
+                    let x = min(width-1, max(0, Int((band.box.minX + (CGFloat(column)+0.5)/32 * band.box.width) * CGFloat(width))))
+                    let l = y * strideA + x*4, r = y * strideB + x*4
+                    if (0..<3).contains(where: { abs(Int(a[l+$0]) - Int(b[r+$0])) > 26 }) {
+                        changed += 1
+                        if changed >= 5 { return false }
+                    }
+                }
+            }
+            return true
+        }
+    }
+}
+
 private final class RegionStreamOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     let queue = DispatchQueue(label: "local.dictation.live-frames", qos: .utility)
     private let frames: AsyncStream<RegionFrame>.Continuation
@@ -72,7 +104,10 @@ final class LiveScreenTranslation: NSObject {
     private(set) var needsAccount = false
     private(set) var notice = ""
     var canRetry: Bool { visible.contains { failed.contains($0.text) } }
-    var fullText: String { visible.map { cache[$0.text] ?? $0.text }.joined(separator: "\n") }
+    var fullText: String { visible.map { line in
+        var caption = line; caption.text = cache[line.text] ?? line.text
+        return caption.displayText
+    }.joined(separator: "\n") }
 
     init(target: @escaping () -> LanguageChoice, source: @escaping () -> Locale? = { nil }, changed: @escaping () -> Void) {
         selectedTarget = target; selectedSource = source; self.changed = changed
@@ -140,6 +175,7 @@ final class LiveScreenTranslation: NSObject {
                 config.width = max(2, Int((picked.frame.width * picked.scale).rounded()))
                 config.height = max(2, Int((picked.frame.height * picked.scale).rounded()))
                 config.pixelFormat = kCVPixelFormatType_32BGRA
+                config.colorSpaceName = CGColorSpace.sRGB
                 config.minimumFrameInterval = CMTime(value: 1, timescale: 5)
                 config.queueDepth = 3; config.showsCursor = false; config.capturesAudio = false
                 let (frames, feed) = AsyncStream<RegionFrame>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -155,17 +191,23 @@ final class LiveScreenTranslation: NSObject {
                     do {
                         let reader = ScreenReader(source: source)
                         var previous: CVPixelBuffer?
+                        var previousRows = [ScreenLine]()
                         for await frame in frames {
                             try Task.checkCancellation()
                             let rows: [ScreenLine]
                             switch frame {
                             case .blank: previous = nil; rows = []
                             case .pixels(let pixel):
-                                if let previous, samePixels(previous, pixel) { continue }
+                                if let previous {
+                                    if samePixels(previous, pixel) { continue }
+                                    let stable = stableCaptions(previousRows, from: previous, to: pixel)
+                                    if stable.count != previousRows.count { await self?.hideChanged(stable, id: id) }
+                                }
                                 previous = pixel
-                                let groups = ScreenLine.paragraphs(try await reader.lines(in: pixel))
-                                rows = CaptionSurface.apply(to: groups, in: pixel)
+                                let recognized = try await reader.lines(in: pixel)
+                                rows = ScreenLine.paragraphs(CaptionSurface.apply(to: recognized, in: pixel))
                             }
+                            previousRows = rows
                             await self?.accept(rows, id: id)
                         }
                     } catch {
@@ -216,6 +258,12 @@ final class LiveScreenTranslation: NSObject {
         failed.removeAll(); updateNotice(); translateVisible()
     }
 
+    private func hideChanged(_ stable: [ScreenLine], id: UUID) {
+        guard session == id, running else { return }
+        visible = stable
+        paint(); updateNotice()
+    }
+
     private func accept(_ rows: [ScreenLine], id: UUID) {
         guard session == id, running, visible != rows else { return }
         let previousTexts = visible.map(\.text)
@@ -233,7 +281,9 @@ final class LiveScreenTranslation: NSObject {
     private func paint() {
         let translatedRows: [ScreenLine] = visible.compactMap { line in
             guard let translated = cache[line.text], translated != line.text else { return nil }
-            return ScreenLine(text: translated, box: line.box, lineHeight: line.lineHeight, rowCount: line.rowCount, surface: line.surface)
+            var caption = line
+            caption.text = translated
+            return caption
         }
         captions?.display(translatedRows, obstacles: visible.map(\.box))
         if let start = selectionTime, !translatedRows.isEmpty, let captions {
@@ -277,7 +327,7 @@ final class LiveScreenTranslation: NSObject {
                     if useAccount {
                         let value = try? await AccountTranslation.translate(source, target: target.name)
                         guard !Task.isCancelled, revision == id else { return }
-                        if let value { cache[source] = value; paint(); continue }
+                        if let value, SpeechRevision.screenIssue(value, source: source, target: target) == nil { cache[source] = value; paint(); continue }
                     }
                     failed.insert(source)
                 }

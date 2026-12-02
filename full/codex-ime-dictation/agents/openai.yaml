@@ -1,4 +1,4 @@
 interface:
   display_name: "跨 App 聽寫及畫面翻譯"
-  short_description: "Mac 同 Windows 嘅語音草稿、持續圈選翻譯及 MCP 連接"
-  default_prompt: "用 $codex-ime-dictation 設定畫面翻譯、語音草稿或連接呢個本機翻譯器到其他 agent。"
+  short_description: "跨 App 語音草稿及畫面翻譯，Mac 亦可將 WhatsApp 語音轉成原文同譯文"
+  default_prompt: "用 $codex-ime-dictation 幫我設定語音草稿、圈選畫面翻譯、翻譯 Mac WhatsApp 收到嘅語音，或者用 MCP 連接其他 agent。"

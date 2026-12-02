@@ -32,16 +32,34 @@ private final class Relay: NSObject, NSApplicationDelegate {
     private var originIssue = ""
     private var recentSpeech = RecentSpeech()
     private var recordingWindow: SpeechWindow?
+    private var replyTone: ReplyTone {
+        defaults.string(forKey: "replyTone").flatMap(ReplyTone.init(rawValue:)) ?? .polite
+    }
+    private var recordingTone = ReplyTone.polite
     private var recordingRevision = RevisionMode.off
     private var recordingOriginal = false
     private var pendingRevision: TranslationInput?
     private var deliveryNote = ""
     private let revisionInput = NSPopUpButton()
+    private let toneInput = NSPopUpButton()
+    private let toneRow = NSStackView()
     private let screenSourceInput = NSPopUpButton()
     private var screenSource: Locale? {
         defaults.string(forKey: "screenSourceLanguage").flatMap { $0.isEmpty ? nil : Locale(identifier: $0) }
     }
     private var pendingURL: URL?
+    private lazy var voiceMessages: VoiceMessageWindow = VoiceMessageWindow(target: { [unowned self] in LanguageCatalog.target(self.targets.screen) },
+        changed: { [weak self] in self?.voiceMessageChanged() })
+    private lazy var whatsAppVoice: WhatsAppVoiceButton = WhatsAppVoiceButton(selected: { [weak self] note in
+        self?.incomingVoice.manuallySelected(note); self?.voiceMessages.translate(note)
+    },
+        problem: { [weak self] in self?.showVoiceNotice($0) })
+    private lazy var incomingVoice = IncomingVoiceMonitor(available:{ [weak self] in
+        guard let self else { return false }
+        return !voiceMessages.busy && !whatsAppVoice.selecting && phase == .idle && !liveScreen.selecting && screenTranslation.activity == nil
+    },captionCovers:{ [weak self] point in self?.voiceMessages.captionCovers(point) ?? false },
+      deliver:{ [weak self] note,since in self?.voiceMessages.translate(note,newerThan:since) })
+    private var voiceNotice: NSPopover?
     private lazy var screenTranslation = ScreenTranslation(target: { [unowned self] in LanguageCatalog.target(self.targets.screen) },
         source: { [unowned self] in self.screenSource },
         changed: { [weak self] in self?.refreshStatus() })
@@ -94,6 +112,10 @@ private final class Relay: NSObject, NSApplicationDelegate {
         buildRecovery()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         refreshStatus()
+        whatsAppVoice.start()
+        voiceMessages.retryAutomatic = { [weak self] note in self?.incomingVoice.retry(note) ?? false }
+        incomingVoice.restore()
+        refreshStatus()
         if languagesChosen {
             configureMonitors()
             enableTranslation()
@@ -111,6 +133,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
         if status != nil && languagesChosen { configureMonitors() }
     }
     func applicationWillTerminate(_ notification: Notification) {
+        incomingVoice.stop(); whatsAppVoice.stop(); voiceMessages.cancel()
         activation?.cancel(); pendingPrivacyCheck?.invalidate()
         liveScreen.stop(); screenTranslation.cancel(); keys.stop(); compatibility.disable(); recordingLimit?.cancel(); job?.cancel(); speech.cancel()
     }
@@ -245,6 +268,17 @@ private final class Relay: NSObject, NSApplicationDelegate {
         let screenItem = menu.addItem(withTitle: RelayUI.text("Translate a screenshot…"), action: #selector(translateScreen), keyEquivalent: "")
         screenItem.target = self
         screenItem.isEnabled = phase == .idle && screenTranslation.activity == nil && !liveScreen.running && !liveScreen.selecting
+        let automatic = menu.addItem(withTitle:RelayUI.text("Automatically translate new WhatsApp voice messages"),action:#selector(toggleIncomingVoice),keyEquivalent:"")
+        automatic.target = self; automatic.state = incomingVoice.enabled ? .on : .off
+        let note = menu.addItem(withTitle: RelayUI.text("Translate a WhatsApp voice message…"), action:#selector(pickVoiceMessage), keyEquivalent:"")
+        note.target = self; note.isEnabled = !voiceMessages.busy
+        menu.addItem(withTitle:RelayUI.text("Open WhatsApp voice message folder"),action:#selector(openVoiceFolder),keyEquivalent:"").target = self
+        if voiceMessages.hasResult {
+            let last = menu.addItem(withTitle:RelayUI.text("Show voice message translation"),action:#selector(showVoiceMessage),keyEquivalent:"")
+            last.target = self
+        }
+        let file = menu.addItem(withTitle:RelayUI.text("Open audio file…"),action:#selector(openVoiceFile),keyEquivalent:"")
+        file.target = self; file.isEnabled = !voiceMessages.busy
         let quick = menu.addItem(withTitle: RelayUI.text("Translation languages") + "…", action: #selector(showLanguages), keyEquivalent: "")
         quick.target = self
         let configure = menu.addItem(withTitle:RelayUI.text("More settings…"), action:#selector(showSettings), keyEquivalent:"")
@@ -258,6 +292,40 @@ private final class Relay: NSObject, NSApplicationDelegate {
         quit.target = self
         status.menu = menu
     }
+    private func voiceMessageChanged() {
+        guard status != nil else { return }
+        whatsAppVoice.busy = voiceMessages.busy; refreshStatus()
+    }
+    private func showVoiceNotice(_ key:String) {
+        guard let button = status.button else { return }
+        voiceNotice?.close()
+        let label = NSTextField(wrappingLabelWithString:RelayUI.text(key))
+        label.font = .systemFont(ofSize:13)
+        let controller = NSViewController()
+        controller.view = NSView(frame:NSRect(x:0,y:0,width:260,height:56))
+        label.frame = controller.view.bounds.insetBy(dx:10,dy:7)
+        controller.view.addSubview(label)
+        let popover = NSPopover()
+        popover.contentViewController = controller
+        popover.behavior = .transient
+        voiceNotice = popover
+        popover.show(relativeTo:button.bounds,of:button,preferredEdge:.minY)
+    }
+    @objc private func pickVoiceMessage() { whatsAppVoice.pick() }
+    @objc private func openVoiceFolder() {
+        do {
+            let folder = try VoiceMessageArchive().prepareRoot()
+            if !NSWorkspace.shared.open(folder) { showVoiceNotice("The voice message folder could not be opened.") }
+        } catch { showVoiceNotice("The voice message folder could not be opened.") }
+    }
+    @objc private func toggleIncomingVoice() {
+        let enable = !incomingVoice.enabled
+        incomingVoice.setEnabled(enable)
+        if !enable { voiceMessages.stopAutomatic() }
+        refreshStatus()
+    }
+    @objc private func showVoiceMessage() { voiceMessages.showLast() }
+    @objc private func openVoiceFile() { voiceMessages.chooseFile() }
     @objc private func startLiveScreen() {
         guard phase == .idle, screenTranslation.activity == nil else { return }
         compatibility.translationGestureBegan()
@@ -267,6 +335,10 @@ private final class Relay: NSObject, NSApplicationDelegate {
         if liveScreen.running || liveScreen.selecting { stopLiveScreen() } else { startLiveScreen() }
     }
     func application(_ application: NSApplication, open urls: [URL]) {
+        if let file = urls.first(where: { $0.isFileURL }) {
+            guard status != nil else { pendingURL = file; return }
+            voiceMessages.readFile(file); return
+        }
         for url in urls where url.scheme == "agent-screen-translate" && url.query == nil && url.fragment == nil && (url.path.isEmpty || url.path == "/") {
             guard status != nil else { pendingURL = url; continue }
             switch url.host {
@@ -316,6 +388,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
         recordingLocale = spokenLocale
         recordingOriginal = original
         recordingRevision = original ? .off : revisionMode
+        recordingTone = replyTone
         recordingWindow = nil
         let id = activeRequest
         origin = nil; originIssue = ""
@@ -376,6 +449,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
         log.notice("Recording ended for transcription")
         let id = activeRequest, target = choice, dest = origin, issue = originIssue, allow = mayUseAccount
         let sourceLocale = recordingLocale, mode = recordingRevision, window = recordingWindow, original = recordingOriginal
+        let tone = recordingTone
         let previous = mode == .off ? nil : recentSpeech.previous(in: window)
         origin = nil
         activity = "翻譯中"; refreshStatus()
@@ -388,7 +462,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
                 log.notice("Speech recognized")
                 let output = original ? SpeechRevision.Output(text: transcript, usedPlainFallback: false) :
                     try await SpeechRevision.render(transcript, target: target, spoken: sourceLocale,
-                        previous: previous, mode: mode, allowOrdinaryAccount: allow)
+                        previous: previous, mode: mode, allowOrdinaryAccount: allow, tone: tone)
                 let translated = output.text
                 if output.usedPlainFallback { deliveryNote = "今次語境修正未能使用，已採用普通翻譯。" }
                 try Task.checkCancellation()
@@ -424,7 +498,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
                 if transcript.isEmpty { finish(); reportRecognitionIssue(error) }
                 else {
                     let retry = mode == .off ? nil : TranslationInput(text: transcript, target: target.name,
-                        spokenLocale: sourceLocale.identifier, previousUtterance: previous)
+                        spokenLocale: sourceLocale.identifier, previousUtterance: previous, tone: tone)
                     saveForRecovery(source: transcript, result: "", choice: target, note: error.localizedDescription,
                                     id: id, revision: retry)
                 }
@@ -484,6 +558,15 @@ private final class Relay: NSObject, NSApplicationDelegate {
             revisionInput.addItem(withTitle: RelayUI.text(title))
             revisionInput.lastItem?.representedObject = mode.rawValue
         }
+        for tone in ReplyTone.allCases {
+            toneInput.addItem(withTitle: RelayUI.text(tone.title))
+            toneInput.lastItem?.representedObject = tone.rawValue
+        }
+        let toneTitle = RelayUI.text("Reply tone")
+        toneInput.setAccessibilityLabel(toneTitle)
+        toneInput.setAccessibilityIdentifier("reply-tone")
+        toneRow.addArrangedSubview(label(toneTitle))
+        toneRow.addArrangedSubview(toneInput)
         revisionInput.setAccessibilityLabel("聽寫譯文處理方式")
         revisionInput.toolTip = "語境修正會參考同一個視窗最近五分鐘內，你上一句成功輸入嘅聽寫。"
         revisionInput.target = self; revisionInput.action = #selector(revisionSelectionChanged)
@@ -511,7 +594,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
         layout(preferences,[languages, label(RelayUI.text("Screen translation"),bold:true),
             label(RelayUI.text("Press right Control + right Option to select an area or stop translating.")), screenSettings,
             label(RelayUI.text("Dictation"),bold:true),label(RelayUI.text("Hold right Command + right Option to dictate a translated reply.")),
-            speechSettings,revisionInput,allowAccount,actions,hint])
+            speechSettings,revisionInput,toneRow,allowAccount,actions,hint])
         if let content = preferences.contentView {
             languages.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -40).isActive = true
         }
@@ -543,6 +626,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
         let source = defaults.string(forKey: "screenSourceLanguage") ?? ""
         screenSourceInput.selectItem(at: max(0, screenSourceInput.indexOfItem(withRepresentedObject: source)))
         revisionInput.selectItem(at: revisionInput.indexOfItem(withRepresentedObject: revisionMode.rawValue))
+        toneInput.selectItem(at: toneInput.indexOfItem(withRepresentedObject: replyTone.rawValue))
         revisionSelectionChanged()
         let localeID = spokenLocale.identifier.replacingOccurrences(of:"_",with:"-").lowercased()
         let index = spokenInput.itemArray.firstIndex {
@@ -554,7 +638,9 @@ private final class Relay: NSObject, NSApplicationDelegate {
         preferences.makeFirstResponder(voiceTarget.search)
     }
     @objc private func revisionSelectionChanged() {
-        allowAccount.isHidden = revisionInput.selectedItem?.representedObject as? String != RevisionMode.off.rawValue
+        let revising = revisionInput.selectedItem?.representedObject as? String != RevisionMode.off.rawValue
+        allowAccount.isHidden = revising
+        toneRow.isHidden = !revising
     }
     @objc private func saveSettings() {
         guard saveChoices() else { return }
@@ -569,6 +655,9 @@ private final class Relay: NSObject, NSApplicationDelegate {
                 recentSpeech = RecentSpeech()
             }
             defaults.set(mode.rawValue, forKey: "speechRevisionMode")
+        }
+        if let value = toneInput.selectedItem?.representedObject as? String, let tone = ReplyTone(rawValue: value) {
+            defaults.set(tone.rawValue, forKey: "replyTone")
         }
         next.save(to: defaults)
         if let locale = spokenInput.selectedItem?.representedObject as? String { defaults.set(locale,forKey:"speechLocale") }

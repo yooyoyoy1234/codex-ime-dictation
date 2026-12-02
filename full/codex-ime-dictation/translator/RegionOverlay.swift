@@ -115,17 +115,31 @@ final class RegionPicker {
 }
 
 struct CaptionSurface: Equatable, Sendable {
-    // Four background samples in image order, top left to bottom right.
+    // Samples are sRGB, in image order (top left first).
     let corners: [UInt32]
+    var clearWidthOnRight: CGFloat = 0
+
+    var ink: UInt32?
+    private static let linearChannel: [Double] = (0...255).map {
+        let v = Double($0) / 255
+        return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+    }
+    private static func luminance(_ rgb: UInt32) -> Double {
+        0.2126 * linearChannel[Int(rgb >> 16)] + 0.7152 * linearChannel[Int((rgb >> 8) & 255)] + 0.0722 * linearChannel[Int(rgb & 255)]
+    }
     var darkInk: Bool {
-        let luminance = corners.map { rgb -> Double in
-            func linear(_ shift: UInt32) -> Double {
-                let v = Double((rgb >> shift) & 255) / 255
-                return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0)
-        }
-        return (luminance.min()! + 0.05) / 0.05 >= 1.05 / (luminance.max()! + 0.05)
+        let values = corners.map(Self.luminance)
+        return (values.min()! + 0.05) / 0.05 >= 1.05 / (values.max()! + 0.05)
+    }
+    var foreground: NSColor {
+        guard let ink else { return darkInk ? .black : .white }
+        return NSColor(srgbRed: CGFloat(ink >> 16)/255, green: CGFloat((ink >> 8) & 255)/255, blue: CGFloat(ink & 255)/255, alpha: 1)
+    }
+
+    fileprivate static func distance(_ a: UInt32, _ b: UInt32) -> Int {
+        max(abs(Int(a >> 16) - Int(b >> 16)),
+            abs(Int((a >> 8) & 255) - Int((b >> 8) & 255)),
+            abs(Int(a & 255) - Int(b & 255)))
     }
 
     func image() -> CGImage? {
@@ -140,93 +154,149 @@ struct CaptionSurface: Equatable, Sendable {
         guard CVPixelBufferGetPixelFormatType(pixel) == kCVPixelFormatType_32BGRA,
               CVPixelBufferLockBaseAddress(pixel, .readOnly) == kCVReturnSuccess else { return rows }
         defer { CVPixelBufferUnlockBaseAddress(pixel, .readOnly) }
-        guard let data = CVPixelBufferGetBaseAddress(pixel)?.assumingMemoryBound(to: UInt8.self) else { return rows }
+        guard let bytes = CVPixelBufferGetBaseAddress(pixel)?.assumingMemoryBound(to: UInt8.self) else { return rows }
         let w = CVPixelBufferGetWidth(pixel), h = CVPixelBufferGetHeight(pixel), stride = CVPixelBufferGetBytesPerRow(pixel)
+        func color(_ x: Int, _ y: Int) -> UInt32 {
+            let i = min(h - 1, max(0, y)) * stride + min(w - 1, max(0, x)) * 4
+            return UInt32(bytes[i+2]) << 16 | UInt32(bytes[i+1]) << 8 | UInt32(bytes[i])
+        }
         return rows.map { row in
-            var line = row
             let box = CGRect(x: row.box.minX * CGFloat(w), y: (1 - row.box.maxY) * CGFloat(h),
                              width: row.box.width * CGFloat(w), height: row.box.height * CGFloat(h))
-            func background(right: Bool, bottom: Bool) -> UInt32 {
-                var channels = [[UInt8]](repeating: [], count: 3)
-                for j in 0..<5 {
-                    // Include bare pixels at the edge as well as gaps between strokes.
-                    let v = (bottom ? 0.60 : -0.10) + CGFloat(j) * 0.125
-                    let y = min(h - 1, max(0, Int(box.minY + box.height * v)))
-                    for i in 0..<9 {
-                        let u = (right ? 0.49 : 0.01) + CGFloat(i) * 0.061
-                        let x = min(w - 1, max(0, Int(box.minX + box.width * u)))
-                        let offset = y * stride + x * 4
-                        for channel in 0..<3 { channels[channel].append(data[offset + 2 - channel]) }
+            // The modal colour inside each quarter samples the actual bubble. A median
+            // of separate channels can invent a colour in dense antialiased CJK text.
+            var palette = [UInt32: Int]()
+            func sample(_ xHalf: Int, _ yHalf: Int) -> UInt32 {
+                var counts = [UInt32: Int]()
+                var best = 0, background: UInt32 = 0
+                for y in 0..<6 {
+                    for x in 0..<10 {
+                        let u = CGFloat(xHalf) * 0.5 + (CGFloat(x) + 0.5) / 20
+                        let v = CGFloat(yHalf) * 0.5 + (CGFloat(y) + 0.5) / 12
+                        let rgb = color(Int(box.minX + u * box.width), Int(box.minY + v * box.height))
+                        let key = rgb & 0xFCFCFC
+                        palette[rgb, default: 0] += 1
+                        counts[key, default: 0] += 1
+                        if counts[key]! > best { best = counts[key]!; background = rgb }
                     }
                 }
-                let m = channels.map { UInt32($0.sorted()[$0.count / 2]) }
-                return m[0] << 16 | m[1] << 8 | m[2]
+                return background
             }
-            line.surface = CaptionSurface(corners: [background(right: false, bottom: false), background(right: true, bottom: false),
-                                                      background(right: false, bottom: true), background(right: true, bottom: true)])
+            var surface = CaptionSurface(corners: [sample(0, 0), sample(1, 0), sample(0, 1), sample(1, 1)])
+            let shades = surface.corners.map(luminance)
+            // Match the host's ink when enough text pixels agree and it remains
+            // legible against every sampled background. Otherwise use black or white.
+            surface.ink = palette.filter { rgb, count in
+                guard count >= 3 else { return false }
+                let ink = luminance(rgb)
+                return shades.allSatisfy { (max(ink, $0) + 0.05) / (min(ink, $0) + 0.05) >= 4.5 }
+            }.max { a,b in a.value == b.value ? a.key < b.key : a.value < b.value }?.key
+            // A short form label may expand into verified empty space, up to the
+            // first border, glyph or bubble corner. Erasure never expands with it.
+            let start = max(0, Int(ceil(box.maxX)))
+            let end = min(w, start + Int(min(160, box.height * 4)))
+            if start < end {
+                var x = start
+                while x < end {
+                    let clear = [0.08, 0.50, 0.92].allSatisfy { v in
+                        let rgb = color(x, Int(box.minY + v * box.height))
+                        return distance(rgb, surface.corners[v < 0.5 ? 1 : 3]) < 18
+                    }
+                    if !clear { break }
+                    x += 1
+                }
+                surface.clearWidthOnRight = max(0, CGFloat(x - start) - box.height * 0.32) / CGFloat(w)
+            }
+            var line = row
+            line.bands = [CaptionBand(box: row.box, surface: surface)]
             return line
         }
     }
 }
 
+struct CaptionBand: Equatable, Sendable {
+    let box: CGRect
+    let surface: CaptionSurface?
+}
+
 struct ScreenLine: Equatable, Sendable {
-    let text: String
+    var text: String
     let box: CGRect
     var lineHeight: CGFloat? = nil
     var rowCount: Int = 1
-    var surface: CaptionSurface? = nil
+    var bands: [CaptionBand] = []
+    var marker = ""
+
+    var sourceBands: [CaptionBand] { bands.isEmpty ? [CaptionBand(box: box, surface: nil)] : bands }
+    var displayText: String { marker.isEmpty ? text : marker + " " + text }
+
+    private static let cjk = CharacterSet(charactersIn: "\u{3000}"..."\u{30ff}").union(CharacterSet(charactersIn: "\u{3400}"..."\u{9fff}"))
+    private static let listStart = try! NSRegularExpression(pattern: #"^(?:[•●▪◦‣]|[-*–](?=\s)|[0-9０-９]{1,3}[.)、](?![0-9０-９])|[（(][0-9０-９]{1,3}[）)])\s*"#)
 
     static func paragraphs(_ rows: [ScreenLine]) -> [ScreenLine] {
         var groups = [ScreenLine]()
         var last: ScreenLine?
-        for row in rows {
+        for var row in rows {
+            if let prefix = listStart.firstMatch(in: row.text, range: NSRange(row.text.startIndex..., in: row.text)),
+               let range = Range(prefix.range, in: row.text), range.upperBound != row.text.endIndex {
+                row.marker = row.text[range].trimmingCharacters(in: .whitespaces)
+                row.text = String(row.text[range.upperBound...])
+            }
             defer { last = row }
             guard let previous = last, let group = groups.last else { groups.append(row); continue }
             let h = max(previous.box.height, row.box.height)
             let gap = previous.box.minY - row.box.maxY
-            let aligned = abs(previous.box.minX - row.box.minX) < 0.025
+            let advance = previous.box.width / CGFloat(max(1, previous.text.count))
+            let indent = row.box.minX - group.box.minX
+            let aligned = abs(indent) <= 0.012 || (!group.marker.isEmpty && indent >= 0 && indent < advance * 3)
+            let left = min(row.box.minX, previous.box.minX), right = max(row.box.maxX, previous.box.maxX)
             let touchesColumn = rows.contains { other in
-                other != row && other != previous &&
-                (row.box.minY < other.box.midY && other.box.midY < row.box.maxY ||
-                 previous.box.minY < other.box.midY && other.box.midY < previous.box.maxY)
+                guard other.box != row.box && other.box != previous.box,
+                      other.box.midY > row.box.minY && other.box.midY < previous.box.maxY else { return false }
+                return other.box.minX < right + advance * 2 && other.box.maxX > left - advance * 2
             }
-            guard previous.text.count >= 18, previous.box.width >= 0.38, aligned,
-                  min(previous.box.height,row.box.height) >= h * 0.72, gap >= -0.12*h, gap <= 0.86*h,
-                  !touchesColumn, group.rowCount < 9 else { groups.append(row); continue }
-            groups[groups.count-1] = ScreenLine(text: group.text + " " + row.text,
+            let surfacesMatch: Bool
+            if let upper = previous.bands.last?.surface, let lower = row.bands.first?.surface {
+                surfacesMatch = CaptionSurface.distance(upper.corners[2], lower.corners[0]) < 30
+            } else { surfacesMatch = true }
+            guard row.marker.isEmpty, previous.text.count >= 12, previous.box.width >= 0.23, aligned,
+                  min(previous.box.height,row.box.height) >= h * 0.72, gap >= -0.12*h, gap <= 0.78*h,
+                  surfacesMatch, !touchesColumn, group.rowCount < 12 else { groups.append(row); continue }
+            let tight = group.text.unicodeScalars.last.map(cjk.contains) == true && row.text.unicodeScalars.first.map(cjk.contains) == true
+            groups[groups.count-1] = ScreenLine(text: group.text + (tight ? "" : " ") + row.text,
                 box: group.box.union(row.box), lineHeight: group.lineHeight ?? previous.box.height,
-                rowCount: group.rowCount + 1)
+                rowCount: group.rowCount + 1, bands: group.sourceBands + row.sourceBands, marker: group.marker)
         }
         return groups
     }
 }
 
-private final class CaptionField: NSTextField {
-    var surface: CaptionSurface? {
-        didSet {
-            guard oldValue != surface else { return }
-            backgroundImage = surface?.image()
-            textColor = surface.map { $0.darkInk ? .black : .white } ?? .labelColor
-            needsDisplay = true
-        }
+/// Only paint behind the original lines. The space between them and the area
+/// into which the translation wraps remain transparent to the real app.
+private final class CaptionCanvas: NSView {
+    var bands: [CaptionBand] = [] { didSet { needsDisplay = true } }
+    func physical(_ b: CGRect) -> CGRect {
+        CGRect(x: b.minX*bounds.width, y: b.minY*bounds.height, width: b.width*bounds.width, height: b.height*bounds.height)
     }
-    private var backgroundImage: CGImage?
     override func draw(_ dirtyRect: NSRect) {
-        if let image = backgroundImage, let context = NSGraphicsContext.current?.cgContext {
-            context.saveGState()
-            if isFlipped { context.translateBy(x: 0, y: bounds.height); context.scaleBy(x: 1, y: -1) }
-            context.interpolationQuality = .high
-            context.draw(image, in: bounds)
-            context.restoreGState()
-        } else { NSColor.windowBackgroundColor.setFill(); bounds.fill() }
         super.draw(dirtyRect)
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.clear(dirtyRect)
+        for band in bands {
+            let rect = physical(band.box)
+            guard rect.intersects(dirtyRect) else { continue }
+            if let surface = band.surface, let image = surface.image() {
+                context.interpolationQuality = .high
+                context.draw(image, in: rect)
+            } else { NSColor.windowBackgroundColor.setFill(); rect.fill() }
+        }
     }
 }
 
 @MainActor
 final class RegionCaptions {
     let panel: NSPanel
-    private let canvas: NSView
+    private let canvas: CaptionCanvas
     private var previous = [ScreenLine]()
     private var previousObstacles = [CGRect]()
     init(region: ScreenRegion) {
@@ -236,7 +306,7 @@ final class RegionCaptions {
         panel.hasShadow = false; panel.ignoresMouseEvents = true; panel.isReleasedWhenClosed = false
         panel.level = .statusBar; panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        canvas = NSView(frame: NSRect(origin: .zero, size: region.frame.size))
+        canvas = CaptionCanvas(frame: NSRect(origin: .zero, size: region.frame.size))
         canvas.setAccessibilityElement(false)
         panel.contentView = canvas
         panel.orderFrontRegardless()
@@ -246,34 +316,49 @@ final class RegionCaptions {
         guard translations != previous || obstacles != previousObstacles else { return }
         previous = translations; previousObstacles = obstacles
         let bounds = canvas.bounds
-        func physical(_ b: CGRect) -> CGRect {
-            CGRect(x: b.minX*bounds.width, y: b.minY*bounds.height, width: b.width*bounds.width, height: b.height*bounds.height)
-        }
-        let occupied = (obstacles.isEmpty ? translations.map(\.box) : obstacles).map(physical)
+        let occupied = (obstacles.isEmpty ? translations.map(\.box) : obstacles).map(canvas.physical)
+        canvas.bands = translations.flatMap(\.sourceBands)
         var renderedCount = 0
         for line in translations {
-            let source = physical(line.box)
-            let label: CaptionField
-            if renderedCount < canvas.subviews.count, let existing = canvas.subviews[renderedCount] as? CaptionField { label = existing }
-            else { label = CaptionField(wrappingLabelWithString: ""); label.drawsBackground = false; label.setAccessibilityIdentifier("onscreen-translation") }
-            label.stringValue = line.text
-            label.setAccessibilityLabel(line.text)
-            label.surface = line.surface
-            let rowHeight = (line.lineHeight ?? line.box.height)*bounds.height
-            let size = min(32, max(12, (rowHeight*0.83).rounded()))
-            label.font = .systemFont(ofSize:size, weight:.regular)
-            let right = occupied.filter { $0.minX > source.maxX && $0.minY < source.maxY && $0.maxY > source.minY }
+            let source = canvas.physical(line.box)
+            let right = occupied.filter { $0.minX >= source.maxX && $0.minY < source.maxY && $0.maxY > source.minY }
                                 .map(\.minX).min() ?? bounds.maxX
-            let left = max(0, source.minX - 2)
-            let natural = ceil((line.text as NSString).size(withAttributes:[.font:label.font!]).width) + 8
-            let width = max(1, min(right-left-1, max(source.width+5, min(source.width+max(30,source.width*0.22), natural))))
-            let rect = NSRect(x:left, y:source.minY-2, width:width, height:max(source.height+4,size+3)).intersection(bounds)
+            let extra = line.rowCount == 1 ? (line.bands.first?.surface?.clearWidthOnRight ?? 0) * bounds.width : 0
+            let width = min(right - source.minX, source.width + extra)
+            let rect = CGRect(x: source.minX, y: source.minY, width: max(1, width), height: source.height).intersection(bounds)
             guard !rect.isEmpty else { continue }
+            let label: NSTextField
+            if renderedCount < canvas.subviews.count, let field = canvas.subviews[renderedCount] as? NSTextField { label = field }
+            else {
+                label = NSTextField(wrappingLabelWithString: "")
+                label.isBezeled = false; label.drawsBackground = false
+                label.setAccessibilityIdentifier("onscreen-translation")
+                canvas.addSubview(label)
+            }
+            let content = line.displayText
+            label.setAccessibilityLabel(content)
             label.maximumNumberOfLines = line.rowCount
             label.lineBreakMode = line.rowCount == 1 ? .byTruncatingTail : .byWordWrapping
             label.cell?.truncatesLastVisibleLine = true
+            let color: NSColor = line.bands.first?.surface?.foreground ?? .labelColor
+            let rowHeight = (line.lineHeight ?? line.box.height) * bounds.height
+            let size = min(32, max(11, (rowHeight * 0.83).rounded()))
+            let minimum = min(size, max(11, ceil(size * 0.85)))
+            let style = NSMutableParagraphStyle()
+            style.alignment = .natural
+            var pointSize = size
+            while true {
+                let font = NSFont.systemFont(ofSize: pointSize)
+                style.headIndent = line.marker.isEmpty ? 0 : ((line.marker + " ") as NSString).size(withAttributes: [.font:font]).width
+                let value = NSAttributedString(string: content, attributes: [.font:font, .foregroundColor:color, .paragraphStyle:style])
+                label.attributedStringValue = value
+                let measure = CGSize(width: max(1, rect.width - 4), height: CGFloat.greatestFiniteMagnitude)
+                let measured = value.boundingRect(with: measure, options: [.usesLineFragmentOrigin, .usesFontLeading])
+                let fits = measured.height <= rect.height + 1 && measured.width <= measure.width + 1
+                if fits || pointSize <= minimum { break }
+                pointSize -= 1
+            }
             label.frame = rect
-            if label.superview == nil { canvas.addSubview(label) }
             renderedCount += 1
         }
         for extra in canvas.subviews.dropFirst(renderedCount) { extra.removeFromSuperview() }

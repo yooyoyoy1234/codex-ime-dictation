@@ -187,6 +187,12 @@ function undoMap(before, after, prior, current) {
 
 function run(args) {
     const [mode, path] = args;
+    if (mode === 'native-hold' && args.length === 2) {
+        const rows = readKeymap(path);
+        const owners = rows.filter(row => couldClaimRightOption(row.key));
+        return owners.length === 1 && owners[0].command === hold && isRightOption(owners[0].key) &&
+            rows.filter(row => row.command === hold).length === 1 ? 'selected' : 'other';
+    }
     if (mode === 'legacy' && args.length === 2) return JSON.stringify(projectLegacy(path));
     if (mode === 'undo-map' && args.length === 5) {
         return undoMap(readKeymap(path), readKeymap(args[2]), parseHints(args[3]), parseHints(args[4]));

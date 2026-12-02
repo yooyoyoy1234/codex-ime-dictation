@@ -1,6 +1,26 @@
 import AppKit
 import Carbon
 import CoreAudio
+import OSLog
+
+enum CodexComposerHold {
+    private struct Binding: Decodable { let command: String; let key: String? }
+
+    static func selected(in keymap: Data) -> Bool {
+        guard let rows = try? JSONDecoder().decode([Binding].self, from: keymap) else { return false }
+        let hold = "globalDictationHold"
+        let owners = rows.filter { ["rightoption","rightalt","option","alt","⌥"].contains($0.key?.lowercased() ?? "") }
+        guard owners.count == 1, owners[0].command == hold, rows.filter({ $0.command == hold }).count == 1 else { return false }
+        return ["rightoption","rightalt"].contains(owners[0].key?.lowercased() ?? "")
+    }
+
+    static func selected() -> Bool {
+        let home = ProcessInfo.processInfo.environment["CODEX_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
+        guard let data = try? Data(contentsOf: home.appendingPathComponent("keybindings.json")) else { return false }
+        return selected(in: data)
+    }
+}
 
 // The caller supplies the recording signal for the active gesture.
 struct NativeDictationTiming {
@@ -68,14 +88,17 @@ final class GlobalDictationCompatibility: NSObject {
         let window: AXUIElement?
         let weChatWindow: CGWindowID?
         let field: AXUIElement?
+        let codexComposer: Bool
         let source: TISInputSource
         let sourceID: String
         let abc: TISInputSource
         let abcID: String
+        var physicalHold: Bool { codexComposer || weChatWindow != nil }
     }
+    private let log = Logger(subsystem: "local.codexskills.dictationrelay", category: "Compatibility")
     private var monitor: Any?
     private var focusMonitor: Any?
-    private var weChatKeyTimer: Timer?
+    private var modifierTimer: Timer?
     private var timer: Timer?
     private var target: Target?
     private var pendingRestore: (Target, NativeInputLease)?
@@ -112,7 +135,7 @@ final class GlobalDictationCompatibility: NSObject {
                 name: NSWorkspace.didActivateApplicationNotification, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(willQuit),
                 name: NSApplication.willTerminateNotification, object: nil)
-            configureWeChatKeys()
+            configureModifierPolling()
         }
         return isEnabled
     }
@@ -123,7 +146,7 @@ final class GlobalDictationCompatibility: NSObject {
 
     func disable() {
         isEnabled = false
-        weChatKeyTimer?.invalidate(); weChatKeyTimer = nil
+        modifierTimer?.invalidate(); modifierTimer = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         NSWorkspace.shared.notificationCenter.removeObserver(self)
@@ -137,27 +160,29 @@ final class GlobalDictationCompatibility: NSObject {
     }
 
     @objc private func willQuit() { disable() }
-    private func configureWeChatKeys() {
-        let active = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.tencent.xinWeChat"
-        guard active else { weChatKeyTimer?.invalidate(); weChatKeyTimer = nil; return }
-        guard weChatKeyTimer == nil else { return }
+    private func configureModifierPolling() {
+        let apps = ["com.tencent.xinWeChat", "com.openai.codex"]
+        guard let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, apps.contains(id) else {
+            modifierTimer?.invalidate(); modifierTimer = nil; return
+        }
+        guard modifierTimer == nil else { return }
         rightDown = CGEventSource.flagsState(.combinedSessionState).rawValue & 0x40 != 0
         let timer = Timer(timeInterval: 0.045, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.tencent.xinWeChat" else { return }
+                guard let self, let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, apps.contains(id) else { return }
                 let flags = CGEventSource.flagsState(.combinedSessionState)
                 let mixed = !flags.intersection([.maskCommand,.maskControl,.maskShift,.maskSecondaryFn]).isEmpty || flags.rawValue & 0x20 != 0
                 let down = flags.rawValue & 0x40 != 0
-                if mixed && self.target?.weChatWindow != nil { self.finish() }
+                if mixed && self.target?.physicalHold == true { self.finish() }
                 self.rightEdge(down: down, mixed: mixed, time: ProcessInfo.processInfo.systemUptime)
             }
         }
-        weChatKeyTimer = timer
+        modifierTimer = timer
         RunLoop.main.add(timer, forMode: .common)
     }
 
     @objc private func frontChanged() {
-        configureWeChatKeys()
+        configureModifierPolling()
         if let t = target, !sameWindow(t) { finish() }
         tryRestore()
         schedule()
@@ -169,15 +194,16 @@ final class GlobalDictationCompatibility: NSObject {
         if mixed { if clock?.phase == .armed { finish() }; return }
         if down {
             pressTime = time
+            if target?.physicalHold == true { finish() }
             if clock != nil {
                 clock?.likelyStop()
                 tick()
                 return
             }
             tryRestore()
-            guard pendingRestore == nil, let t = capture(), t.weChatWindow != nil || codexInput() == false else { return }
+            guard pendingRestore == nil, let t = capture(), t.physicalHold || codexInput() == false else { return }
             target = t
-            if t.weChatWindow != nil {
+            if t.physicalHold {
                 focusMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
                     if event.type == .keyDown, event.keyCode == 9, event.modifierFlags.contains(.command) { return }
                     Task { @MainActor in self?.finish() }
@@ -185,7 +211,7 @@ final class GlobalDictationCompatibility: NSObject {
             }
             clock = NativeDictationTiming(now: ProcessInfo.processInfo.systemUptime)
             schedule()
-        } else if target?.weChatWindow != nil || time - pressTime >= 0.42 {
+        } else if target?.physicalHold == true || time - pressTime >= 0.42 {
             clock?.likelyStop()
             tick()
         }
@@ -198,19 +224,24 @@ final class GlobalDictationCompatibility: NSObject {
               current == (leased ? t.abcID : t.sourceID) else { finish(); return }
         let now = ProcessInfo.processInfo.systemUptime
         // CoreAudio can keep reporting active input after Codex dictation stops.
-        // In WeChat require a real solo hold, then use its release as the end.
+        // A verified physical hold ends on key-up even when CoreAudio stays warm.
         var recording = codexInput()
-        if t.weChatWindow != nil {
+        if t.physicalHold {
             if !rightDown && timing.phase == .armed { finish(); return }
             if !rightDown || now - pressTime < 0.18 { recording = false }
         }
         let action = timing.update(now: now, microphone: recording,
                                    pasteboardCount: (leased || timing.phase == .recording) ? NSPasteboard.general.changeCount : 0)
         clock = timing
-        // WeChat can omit its editable accessibility element. Let the input
-        // method settle while the confirmed native recording is still active.
-        if t.weChatWindow != nil, !leased, timing.phase == .recording, safeFocus(t),
-           TISSelectInputSource(t.abc) == noErr { leased = true }
+        // Give the IME time to settle before Codex posts Paste. For the verified
+        // composer binding a deliberate hold also covers input modes that prevent
+        // microphone startup. A tap, a shortcut chord or active composition is ignored.
+        let preparingComposer = t.codexComposer && rightDown && now - pressTime >= 0.24 && timing.phase == .armed
+        if t.physicalHold, !leased, timing.phase == .recording || preparingComposer, safeFocus(t),
+           TISSelectInputSource(t.abc) == noErr {
+            leased = true
+            if t.codexComposer { log.notice("Prepared composer input source") }
+        }
         switch action {
         case .none: return
         case .finish: finish()
@@ -247,7 +278,10 @@ final class GlobalDictationCompatibility: NSObject {
         case .waitForWindow: return
         case .relinquish: pendingRestore = nil
         case .here:
-            if TISSelectInputSource(t.source) == noErr { pendingRestore = nil }
+            if TISSelectInputSource(t.source) == noErr {
+                pendingRestore = nil
+                if t.codexComposer { log.notice("Restored composer input source") }
+            }
         }
     }
 
@@ -272,6 +306,10 @@ final class GlobalDictationCompatibility: NSObject {
 
     private func safeFocus(_ t: Target) -> Bool {
         guard !IsSecureEventInputEnabled() else { return false }
+        if t.codexComposer {
+            guard let original = t.field, let current = try? DraftDestination.focusedEditor(t.root) else { return false }
+            return CFEqual(original, current)
+        }
         let current = Self.axElement(t.root, kAXFocusedUIElementAttribute)
         guard let field = current, let original = t.field else { return current == nil && t.field == nil && t.weChatWindow != nil }
         guard CFEqual(field, original) else { return false }
@@ -289,23 +327,27 @@ final class GlobalDictationCompatibility: NSObject {
     private func capture() -> Target? {
         guard !IsSecureEventInputEnabled(), let app = NSWorkspace.shared.frontmostApplication,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier, !app.isTerminated,
-              let id = app.bundleIdentifier, id != "com.openai.codex", !id.hasPrefix("com.openai.codex."),
+              let id = app.bundleIdentifier, !id.hasPrefix("com.openai.codex."),
               id != Bundle.main.bundleIdentifier, !["com.apple.loginwindow", "com.apple.SecurityAgent"].contains(id),
               let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
               let current = Self.sourceID(source), !["com.apple.keylayout.ABC", "com.apple.keylayout.US"].contains(current),
               let abc = Self.englishSource(),
               let abcID = Self.sourceID(abc), current != abcID else { return nil }
+        let composer = id == "com.openai.codex"
+        guard !composer || CodexComposerHold.selected() else { return nil }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.15)
+        let field = composer ? try? DraftDestination.focusedEditor(root, preparing: app) : Self.axElement(root, kAXFocusedUIElementAttribute)
         let window = Self.axElement(root, kAXFocusedWindowAttribute)
-        let field = Self.axElement(root, kAXFocusedUIElementAttribute)
         let weChatWindow = id == "com.tencent.xinWeChat" ? DraftDestination.frontWindowID(app.processIdentifier) : nil
-        if weChatWindow != nil {
+        if composer {
+            guard window != nil, field != nil else { return nil }
+        } else if weChatWindow != nil {
             if let field, !Self.weChatField(field) { return nil }
         } else {
             guard window != nil, let field, Self.ordinaryField(field), !Self.hasMarkedText(field) else { return nil }
         }
-        return Target(app: app, root: root, window: window, weChatWindow: weChatWindow, field: field,
+        return Target(app: app, root: root, window: window, weChatWindow: weChatWindow, field: field, codexComposer: composer,
                       source: source, sourceID: current, abc: abc, abcID: abcID)
     }
 

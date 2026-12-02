@@ -1,6 +1,16 @@
-Codex Dictation Relay · Mac 6.2 Beta 3
+Codex Dictation Relay · Mac 6.2 Beta 11
 
 Extract the ZIP and double-click Install.command. The waveform in the menu bar opens the app.
+
+To translate new WhatsApp voice messages automatically, turn on “Automatically translate new WhatsApp voice messages” in the waveform menu. Open the conversation in WhatsApp for Mac. When a new incoming voice bubble is visible, its translation appears beside it in your “Read in” language. Messages that predate activation stay available on demand. Hover over one and click Translate, or choose “Translate a WhatsApp voice message…” in the waveform menu and select the bubble. Click Transcript to see the original.
+
+Your translated voice messages are saved in ~/WhatsApp Voice Messages/Conversations, in a folder named for each WhatsApp chat. Your own replies go in the same folder. A group keeps its own folder for all participants. The files are named by the time sent. Choose “Open WhatsApp voice message folder” in the waveform menu to browse them in Finder. For an uncached message, the relay prefers WhatsApp’s accessibility action. If the Mac app requires hovering over its options button, the relay briefly hides the cursor and restores its position before picking up the audio. When you translate it again, the relay checks for an archived copy first.
+
+The first time a message is archived, the relay uses WhatsApp’s Save to Downloads command and moves the new export out of Downloads. WhatsApp’s menu or its recently-saved confirmation may appear briefly on this first export. macOS may ask for Downloads access once. Closing the caption keeps the archived audio. Automatic translation uses the speech and translation languages installed on your Mac.
+
+Automatic recognition compares the languages available on your Mac. For a different source language, choose “Show voice message translation” in the waveform menu and click “Transcribe again” after choosing the language. Audio goes to Apple’s online recognizer only if you choose that option for the message. If local translation is unavailable, “Translate text with Codex” sends the transcript to your account.
+
+To hold right Option for native dictation, assign it to the hold shortcut under Dictation in ChatGPT or Codex. Clear right Option from Voice conversation and from the in-app toggle if either uses it. Click in your draft, hold the key while speaking and release. The full installer preserves this choice. On macOS 14.2 and later, the running relay can temporarily select ABC while Codex inserts text, then restore the original input method.
 
 On your first launch, the language picker follows your Mac’s display language. Choose “Read in” for screen translations and “Reply in” for dictated drafts. Type to search or scroll the lists, then click Save. If you're upgrading, your existing choices carry over. Open “Translation languages…” in the waveform menu to change them.
 
@@ -11,3 +21,5 @@ To try Japanese, open tests/JapaneseForm.png and select all six fields. Look for
 Place the cursor in an editable field, then hold right Command + right Option while speaking. Release to insert the translation as a draft for review. You choose when to send it.
 
 “Try a sentence” previews a reply using language packs installed on your Mac. Open “More settings…” to choose your spoken language, set a known screen source language, or configure the optional Codex fallback. macOS asks for access when you enable the features that need it.
+
+In More settings, select context and grammar for dictated replies, then choose Everyday polite or Among friends. The editor compares the transcript with a tentative translation. With the Codex fallback enabled, the current utterance, its first translation when available, the selected tone and the previous sentence from the same window may be sent for revision. Screen translation uses separate local checks. If a caption is too long, choose Read full translation in the waveform menu. In the one-time screenshot panel, you can also request a Codex review of an existing translation. This sends the selected text and its draft when you press the review button.

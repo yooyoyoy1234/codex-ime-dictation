@@ -205,14 +205,16 @@ final class ScreenTranslation: NSObject, NSWindowDelegate {
         return win
     }
 
-    private func present(target: LanguageChoice, source: String, result: String, note: String, permission: Bool) {
+    private func present(target: LanguageChoice, source: String, result: String, note: String, permission: Bool, reviewed: Bool = false) {
         currentTarget = target; original = source; translated = result
         panel.title = "畫面翻譯 · " + target.name
         message.stringValue = note.isEmpty ? target.name : note
         body.string = result.isEmpty ? source : result
         body.scrollRangeToVisible(NSRange(location: 0, length: 0))
         copyButton.isHidden = result.isEmpty
-        accountButton.isHidden = !result.isEmpty || source.isEmpty
+        accountButton.isHidden = reviewed || source.isEmpty
+        accountButton.title = result.isEmpty ? "用 Codex 譯圈選文字" : "用 Codex 校對呢段"
+        accountButton.toolTip = result.isEmpty ? "傳送今次圈選嘅文字" : "傳送今次圈選嘅原文同初稿作校對"
         accountButton.isEnabled = true
         permissionButton.isHidden = !permission
         if !panel.isVisible {
@@ -236,7 +238,7 @@ final class ScreenTranslation: NSObject, NSWindowDelegate {
 
     @objc private func useAccount() {
         guard task == nil, !original.isEmpty, let selected = currentTarget else { return }
-        let source = original, id = UUID()
+        let source = original, initial = translated, id = UUID()
         request = id; accountButton.isEnabled = false
         message.stringValue = "翻譯中…"
         setActivity("翻譯畫面文字")
@@ -244,12 +246,13 @@ final class ScreenTranslation: NSObject, NSWindowDelegate {
             guard let self else { return }
             defer { finish(id) }
             do {
-                let result = try await AccountTranslation.translate(source, target: selected.name)
+                let result = try await AccountTranslation.translate(source, target: selected.name, reviewing: initial.isEmpty ? nil : initial)
+                guard SpeechRevision.screenIssue(result, source: source, target: selected) == nil else { throw SpeechRevision.Failure.meaningChanged }
                 try Task.checkCancellation()
-                present(target: selected, source: source, result: result, note: "", permission: false)
+                present(target: selected, source: source, result: result, note: "", permission: false, reviewed: true)
             } catch {
                 guard !Task.isCancelled, request == id else { return }
-                present(target: selected, source: source, result: "", note: error.localizedDescription, permission: false)
+                present(target: selected, source: source, result: initial, note: error.localizedDescription, permission: false)
             }
         }
     }

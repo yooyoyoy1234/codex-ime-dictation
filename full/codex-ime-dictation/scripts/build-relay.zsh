@@ -24,7 +24,7 @@ bundle="$build/Relay.app"
 exe="$bundle/Contents/MacOS/DictationRelay"
 /bin/mkdir -p "${exe:h}" "$build/sources"
 sources=()
-for swift_file in RelayApp.swift RegionOverlay.swift LiveScreenTranslation.swift ScreenTranslation.swift ScreenReader.swift SpeechRevision.swift TargetLanguagePicker.swift WelcomeWindow.swift TranslationEngine.swift CodexTranslation.swift DraftDestination.swift GlobalDictationCompatibility.swift HoldSpeech.swift RightHandShortcut.swift; do
+for swift_file in RelayApp.swift RegionOverlay.swift LiveScreenTranslation.swift ScreenTranslation.swift ScreenReader.swift SpeechRevision.swift TargetLanguagePicker.swift WelcomeWindow.swift TranslationEngine.swift CodexTranslation.swift DraftDestination.swift GlobalDictationCompatibility.swift HoldSpeech.swift RightHandShortcut.swift VoiceMessageAudio.swift WhatsAppVoice.swift VoiceMessageDownload.swift VoiceMessageArchive.swift IncomingVoice.swift VoiceMessageBubble.swift VoiceMessageWindow.swift; do
   /bin/cp "$skill_dir/translator/$swift_file" "$build/sources/$swift_file"
   sources+=("$build/sources/$swift_file")
 done
@@ -50,14 +50,15 @@ for build_pid in "${jobs_to_wait[@]}"; do wait "$build_pid" || compile_failed=1;
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleShortVersionString</key><string>6.2</string>
-  <key>CFBundleVersion</key><string>16</string>
-  <key>DictationRelayChannel</key><string>Beta 3</string>
+  <key>CFBundleVersion</key><string>25</string>
+  <key>DictationRelayChannel</key><string>Beta 11</string>
+  <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Voice message</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.audio</string><string>org.xiph.ogg-audio</string><string>org.xiph.opus</string></array></dict></array>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Agent Screen Translate</string><key>CFBundleURLSchemes</key><array><string>agent-screen-translate</string></array></dict></array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Dictation Relay records your voice while you hold the dictation shortcut.</string>
-  <key>NSSpeechRecognitionUsageDescription</key><string>Dictation Relay transcribes your speech to prepare a reply in your chosen language.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Transcribes your dictation and the voice messages you select for translation.</string>
 </dict></plist>
 PLIST
 for translation in "$skill_dir"/translator/Localizations/*.strings; do

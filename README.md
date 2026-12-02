@@ -5,7 +5,7 @@
 | Choose a download | What you get |
 | --- | --- |
 | [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Codex-Dictation-Only-macOS.zip) | A small Codex skill that configures right Option for native dictation. |
-| [聽寫＋翻譯 · Full translation beta](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-3/Codex-IME-Dictation-6.2-beta.3-macOS.zip) | The same shortcut plus a Mac menu bar app for live screen translation and translated voice drafts. |
+| [聽寫＋翻譯 · Mac Beta 11](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-11/Codex-IME-Dictation-6.2-Beta-11-Mac-Trial.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
 | [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
 ## 純聽寫點用
@@ -18,7 +18,11 @@ To install, extract the chosen ZIP and double-click **Install.command**. Quit an
 
 ## 完整翻譯版
 
-Mac 6.2 Beta 3 已喺微信實機試過。保持速成，點入聊天輸入框，長按右 Option 講嘢，放手後原文就會出喺草稿。升級後如果快捷鍵冇反應，請喺 macOS「私隱與保安」重新准許 Codex Dictation Relay 使用輔助使用同輸入監察，再重開助手。
+**Mac 6.2 Beta 11** 可以喺 WhatsApp 語音泡泡下面睇譯文，唔使播錄音。喺選單列波形開啟「自動翻譯新收到嘅 WhatsApp 語音」，打開對話，見到新收到嘅語音就會自動翻譯。舊語音可以移滑鼠上去撳「譯」。譯過嘅語音會喺你部 Mac 按對話分夾儲存。第一次取得音檔時，WhatsApp 儲存選單可能會短暫出現。
+
+[第一次安裝同試用](full/由此開始%20-%20快速使用說明.txt) · [English setup and WhatsApp guide](full/Read%20Me.txt)
+
+想用原生長按聽寫，喺 Codex 或 ChatGPT 嘅聽寫設定將長按設為右 Option，並清走用同一粒掣嘅語音對話或單次點按綁定。點入聊天框，按住講、放手出草稿。升級後如果快捷鍵冇反應，請喺 macOS「私隱與保安」重新准許 Codex Dictation Relay 使用輔助使用同輸入監察，再重開助手。
 
 用選單列波形分開揀畫面同回覆語言。右 **Control＋右 Option** 圈選或停止畫面翻譯。喺文字框按住右 **Command＋右 Option** 講嘢，放手輸入翻譯草稿。普通本機翻譯需要 macOS 26 或以上，同已安裝嘅相應語言包。其他選擇及使用 Codex 帳戶補譯時會分享嘅資料，見[完整說明](full/使用說明.txt)。
 

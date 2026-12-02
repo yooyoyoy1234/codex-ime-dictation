@@ -16,7 +16,8 @@ receipt=.codex-ime-installed.sha256
 files=(SKILL.md agents/openai.yaml scripts/agent_bridge.py scripts/keymap.js scripts/setup.zsh scripts/build-relay.zsh
        translator/RelayApp.swift translator/RegionOverlay.swift translator/LiveScreenTranslation.swift translator/ScreenTranslation.swift translator/SpeechRevision.swift translator/TargetLanguagePicker.swift translator/TranslationEngine.swift
        translator/CodexTranslation.swift translator/DraftDestination.swift translator/GlobalDictationCompatibility.swift
-       translator/HoldSpeech.swift translator/RightHandShortcut.swift translator/ScreenReader.swift translator/WelcomeWindow.swift)
+       translator/HoldSpeech.swift translator/RightHandShortcut.swift translator/ScreenReader.swift translator/WelcomeWindow.swift
+       translator/VoiceMessageAudio.swift translator/WhatsAppVoice.swift translator/VoiceMessageDownload.swift translator/VoiceMessageArchive.swift translator/IncomingVoice.swift translator/VoiceMessageBubble.swift translator/VoiceMessageWindow.swift)
 [[ -d "$src/translator/Localizations" && ! -L "$src/translator/Localizations" ]] || fail 'Missing localization resources.'
 for resource in "$src"/translator/Localizations/*.strings; do
   files+=("translator/Localizations/${resource:t}")
@@ -100,7 +101,7 @@ for rel in "${files[@]}"; do
 done
 valid_app "$pkg/$bundle" || fail "安裝包缺少有效嘅 $bundle。請先解壓整個 ZIP。"
 release=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$pkg/$bundle/Contents/Info.plist")
-[[ $release == 16 ]] || fail 'Please extract the complete 6.2 Beta 3 Mac package before installing.'
+[[ $release == 25 ]] || fail 'Please extract the complete 6.2 Beta 11 Mac package before installing.'
 /bin/mkdir -p "${dest:h}" "${app:h}"
 lock="${dest:h}/.install-$skill.lock"
 /bin/mkdir "$lock" 2>/dev/null || fail "安裝位置暫時未能使用。請等上一次安裝完成，再檢查 $lock。"
@@ -196,8 +197,7 @@ if (( app_changed )); then
   valid_app "$app_stage/new.app" || fail '未能核對應用程式副本。'
 fi
 
-if (( app_mode == 2 && app_changed )) && [[ ${CODEX_IME_NO_LAUNCH:-0} != 1 &&
-      "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")" != "$release" ]]; then
+if (( app_mode == 2 && app_changed )) && [[ ${CODEX_IME_NO_LAUNCH:-0} != 1 ]]; then
   previous=$(quit_previous_relay "$app") || fail '請按上面提示完成舊版聽寫，再重新安裝。'
   [[ $previous != stopped ]] || relaunch=1
 fi
@@ -212,12 +212,17 @@ both_committed=1
 # The standalone app and MCP work without Codex. Only an existing Codex installation needs its native dictation binding.
 result=""
 if [[ ${1:-} != --standalone && ( -d "${CODEX_HOME:-$HOME/.codex}" || -d '/Applications/Codex.app' || -d "$HOME/Applications/Codex.app" ) ]]; then
-result=$(/bin/zsh "$dest/scripts/setup.zsh" apply) ||
-  fail "Skill 同聽寫翻譯 App 已安裝。右 Option 設定未完成，請按上面提示處理。"
-print -r -- "$result"
-if [[ $result == *'已加入輸入框錄音快捷鍵。'* ]]; then
-  print -r -- "首次設定原文鍵後，請用 ⌘Q 退出再開 Codex。"
-fi
+  map="${CODEX_HOME:-$HOME/.codex}/keybindings.json"
+  if [[ -f $map && "$(/usr/bin/osascript -l JavaScript "$dest/scripts/keymap.js" native-hold "$map")" == selected ]]; then
+    print -r -- "已沿用你揀嘅右 Option 長按聽寫。"
+  else
+    result=$(/bin/zsh "$dest/scripts/setup.zsh" apply) ||
+      fail "Skill 同聽寫翻譯 App 已安裝。右 Option 設定未完成，請按上面提示處理。"
+    print -r -- "$result"
+    if [[ $result == *'已加入輸入框錄音快捷鍵。'* ]]; then
+      print -r -- "首次設定原文鍵後，請用 ⌘Q 退出再開 Codex。"
+    fi
+  fi
 fi
 print -r -- "右 Control＋右 Option 圈選或停止畫面翻譯。"
 print -r -- "右 ⌥ 輸入原文；按住右 ⌘＋右 ⌥ 講嘢，放手就會輸入譯文。"
