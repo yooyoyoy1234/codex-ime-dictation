@@ -16,7 +16,7 @@ To hold right Option for native dictation, assign it to the hold shortcut under 
 
 On your first launch, the language picker follows your Mac’s display language. Choose “Read in” for screen translations and “Reply in” for dictated drafts. Type to search or scroll the lists, then click Save. If you're upgrading, your existing choices carry over. Open “Translation languages…” in the waveform menu to change them.
 
-Press right Control + right Option and drag over some text. Translations appear over that area and follow changes. Press the same shortcut to stop.
+Press left Control + left Option and drag over some text. Translations appear over that area and follow changes. Press the same shortcut to stop.
 
 To try Japanese, open tests/JapaneseForm.png and select all six fields. Look for the departure station, arrival station, and reservation number on separate rows.
 

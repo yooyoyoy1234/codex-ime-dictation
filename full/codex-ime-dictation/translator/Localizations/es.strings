@@ -19,7 +19,7 @@
 "Screen source language" = "Idioma del texto en pantalla";
 "I speak" = "Idioma que hablo";
 "Detect automatically" = "Detectar automáticamente";
-"Press right Control + right Option to select an area or stop translating." = "Pulsa Control derecho + Opción derecha para seleccionar un área o detener la traducción.";
+"Press left Control + left Option to select an area or stop translating." = "Pulsa Control izquierdo + Opción izquierda para seleccionar un área o detener la traducción.";
 "Hold right Command + right Option to dictate a translated reply." = "Mantén pulsadas Comando derecho + Opción derecha para dictar una respuesta traducida.";
 "Use my Codex account when an offline translation is unavailable" = "Usar mi cuenta de Codex si no se puede traducir sin conexión";
 "Standard translation" = "Traducción estándar";

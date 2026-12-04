@@ -51,6 +51,21 @@ import CoreGraphics
         flags(0)
         wait(0.1)
         precondition(calls == ["down", "cancel"], "Stopping the listener must cancel held audio")
+        let left = RightHandShortcutState.leftControl
+        let alt = RightHandShortcutState.leftOption
+        for first in [left, alt] {
+            for remaining in [left, alt] {
+                calls.removeAll()
+                flags(first); flags(left | alt); flags(left | alt); flags(remaining); flags(0)
+                wait(0.08)
+                precondition(calls == ["screen"])
+            }
+        }
+        calls.removeAll()
+        flags(left | alt); shortcut.handleGestureEvent(.keyDown, flags: 0); flags(0)
+        flags(left | alt | cmd); flags(0)
+        wait(0.08)
+        precondition(calls.isEmpty)
         let control = RightHandShortcutState.rightControl
         for (first, remaining) in [(control,option),(option,control)] {
             calls.removeAll()

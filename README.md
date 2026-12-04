@@ -5,7 +5,7 @@
 | Choose a download | What you get |
 | --- | --- |
 | [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13-hold-fix/Codex-Dictation-Only-Hold-Fix.zip) | A small Codex skill that configures right Option for native dictation. |
-| [聽寫＋翻譯 · Mac Beta 13 修正版](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13-hold-fix/Codex-IME-Dictation-Beta-13-Hold-Fix.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
+| [聽寫＋翻譯 · Mac Beta 13 · MacBook 快捷鍵版](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13-macbook/Codex-IME-Dictation-Beta-13-MacBook.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
 | [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
 ## 純聽寫點用
@@ -36,7 +36,7 @@ zsh codex-ime-dictation/scripts/install-voice-languages.zsh
 
 想用原生長按聽寫，喺 Codex 或 ChatGPT 嘅聽寫設定將長按設為右 Option，並清走用同一粒掣嘅語音對話或單次點按綁定。點入聊天框，按住講、放手出草稿。升級後如果快捷鍵冇反應，請喺 macOS「私隱與保安」重新准許 Codex Dictation Relay 使用輔助使用同輸入監察，再重開助手。
 
-用選單列波形分開揀畫面同回覆語言。右 **Control＋右 Option** 圈選或停止畫面翻譯。喺文字框按住右 **Command＋右 Option** 講嘢，放手輸入翻譯草稿。普通本機翻譯需要 macOS 26 或以上，同已安裝嘅相應語言包。其他選擇及使用 Codex 帳戶補譯時會分享嘅資料，見[完整說明](full/使用說明.txt)。
+用選單列波形分開揀畫面同回覆語言。左 **Control＋左 Option** 圈選或停止畫面翻譯。喺文字框按住右 **Command＋右 Option** 講嘢，放手輸入翻譯草稿。普通本機翻譯需要 macOS 26 或以上，同已安裝嘅相應語言包。其他選擇及使用 Codex 帳戶補譯時會分享嘅資料，見[完整說明](full/使用說明.txt)。
 
 The companion app is ad-hoc signed for beta testing. macOS can ask you to approve screen capture or other permissions again after an update. The [English guide](full/Read%20Me.txt) explains the shortcuts and language controls. To build the companion app locally with a compatible Swift SDK, run `zsh full/codex-ime-dictation/scripts/build-relay.zsh` from the repository root.
 

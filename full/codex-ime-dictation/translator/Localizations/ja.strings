@@ -19,7 +19,7 @@
 "Screen source language" = "画面の元の言語";
 "I speak" = "話す言語";
 "Detect automatically" = "自動検出";
-"Press right Control + right Option to select an area or stop translating." = "右 Control＋右 Option で範囲を選択します。もう一度押すと停止します。";
+"Press left Control + left Option to select an area or stop translating." = "左 Control＋左 Option で範囲を選択します。もう一度押すと停止します。";
 "Hold right Command + right Option to dictate a translated reply." = "右 Command＋右 Option を押しながら話し、放すと翻訳した返信を入力します。";
 "Use my Codex account when an offline translation is unavailable" = "オフライン翻訳が利用できない場合は自分の Codex アカウントを使う";
 "Standard translation" = "通常の翻訳";

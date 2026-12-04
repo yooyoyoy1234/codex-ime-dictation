@@ -10,10 +10,12 @@ struct RightHandShortcutState {
     private var mode = Mode.ready
     var isHeld: Bool { mode == .held }
 
+    static let leftControl: UInt64 = 0x01
+    static let leftOption: UInt64 = 0x20
     static let rightCommand: UInt64 = 0x10
     static let rightOption: UInt64 = 0x40
     static let rightControl: UInt64 = 0x2000
-    enum Gesture { case speech, screen }
+    enum Gesture { case speech, screen, leftScreen }
     private let required: UInt64
     private let incompatible: UInt64
 
@@ -23,6 +25,10 @@ struct RightHandShortcutState {
         case .speech:
             required = Self.rightCommand | Self.rightOption
             incompatible = common | Self.rightControl | CGEventFlags.maskControl.rawValue
+        case .leftScreen:
+            required = Self.leftControl | Self.leftOption
+            incompatible = (common & ~required) | Self.rightControl | Self.rightOption |
+                Self.rightCommand | CGEventFlags.maskCommand.rawValue
         case .screen:
             required = Self.rightControl | Self.rightOption
             incompatible = common | Self.rightCommand | CGEventFlags.maskCommand.rawValue
@@ -138,6 +144,7 @@ final class RightHandShortcut: NSObject {
     private var soloWait: DispatchWorkItem?
     private var registration: RightHandTapRegistration?
     private var state = RightHandShortcutState()
+    private var leftScreen = RightHandShortcutState(.leftScreen)
     private var screen = RightHandShortcutState(.screen)
     private var generation: UInt64 = 0
     private var notifiedDown = false
@@ -197,23 +204,27 @@ final class RightHandShortcut: NSObject {
         guard !sleeping, !inactiveSession else { return }
         handleOriginal(type, flags: flags)
         let action: RightHandShortcutState.Action?
+        let leftAction: RightHandShortcutState.Action?
         let screenAction: RightHandShortcutState.Action?
         switch type {
         case .flagsChanged:
             action = state.modifiers(flags)
+            leftAction = leftScreen.modifiers(flags)
             screenAction = screen.modifiers(flags)
         case .keyDown:
             action = state.otherKeyDown()
+            leftAction = leftScreen.otherKeyDown()
             screenAction = screen.otherKeyDown()
         default: return
         }
-        guard action != nil || screenAction == .up else { return }
+        let toggleScreen = screenAction == .up || leftAction == .up
+        guard action != nil || toggleScreen else { return }
         // Keep mic startup and translation outside the system event tap. The
         // main dispatch queue preserves the order of very short press/release pairs.
         let ticket = generation
         DispatchQueue.main.async { [weak self] in
             guard let self, self.generation == ticket else { return }
-            if screenAction == .up, !IsSecureEventInputEnabled() { self.onScreen() }
+            if toggleScreen, !IsSecureEventInputEnabled() { self.onScreen() }
             switch action {
             case .down:
                 guard !IsSecureEventInputEnabled() else { self.resetGesture(); return }
@@ -285,6 +296,7 @@ final class RightHandShortcut: NSObject {
         soloHeld = flags & RightHandShortcutState.rightOption != 0
         soloBlocked = soloHeld
         _ = state.replaceBaseline(flags: flags)
+        _ = leftScreen.replaceBaseline(flags: flags)
         _ = screen.replaceBaseline(flags: flags)
         if notifiedDown { endNotification(commit: false) }
     }

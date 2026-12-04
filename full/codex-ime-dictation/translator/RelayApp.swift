@@ -235,7 +235,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
         let liveStatus = liveScreen.selecting ? "圈選範圍" : (liveScreen.running ? "範圍翻譯中" : "")
         let statusText = screenTranslation.activity ?? (!activity.isEmpty ? activity : liveStatus)
         status.button?.title = statusText.isEmpty ? "" : " " + statusText
-        status.button?.toolTip = RelayUI.text("Press right Control + right Option to select an area or stop translating.")
+        status.button?.toolTip = RelayUI.text("Press left Control + left Option to select an area or stop translating.")
         let menu = NSMenu()
         if let recordingIssue {
             menu.addItem(withTitle: recordingIssue, action: nil, keyEquivalent: "")
@@ -592,7 +592,7 @@ private final class Relay: NSObject, NSApplicationDelegate {
         languages.orientation = .horizontal; languages.alignment = .top
         languages.distribution = .fillEqually; languages.spacing = 18
         layout(preferences,[languages, label(RelayUI.text("Screen translation"),bold:true),
-            label(RelayUI.text("Press right Control + right Option to select an area or stop translating.")), screenSettings,
+            label(RelayUI.text("Press left Control + left Option to select an area or stop translating.")), screenSettings,
             label(RelayUI.text("Dictation"),bold:true),label(RelayUI.text("Hold right Command + right Option to dictate a translated reply.")),
             speechSettings,revisionInput,toneRow,allowAccount,actions,hint])
         if let content = preferences.contentView {

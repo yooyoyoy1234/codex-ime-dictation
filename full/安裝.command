@@ -225,7 +225,7 @@ if [[ ${1:-} != --standalone && ( -d "${CODEX_HOME:-$HOME/.codex}" || -d '/Appli
   fi
 fi
 print -r -- '第一次開助手請揀語言、按儲存，並批准輔助使用同輸入監察。重開 ChatGPT 或 Codex 後，請確認聲音設定入面嘅長按聽寫係右 Option。'
-print -r -- "右 Control＋右 Option 圈選或停止畫面翻譯。"
+print -r -- "左 Control＋左 Option 圈選或停止畫面翻譯。"
 print -r -- "右 ⌥ 輸入原文；按住右 ⌘＋右 ⌥ 講嘢，放手就會輸入譯文。"
 print -r -- "Choose your reading and reply languages in the menu bar. App: $app"
 if [[ ${CODEX_IME_NO_LAUNCH:-0} != 1 ]]; then
