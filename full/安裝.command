@@ -211,7 +211,7 @@ both_committed=1
 
 # The standalone app and MCP work without Codex. Only an existing Codex installation needs its native dictation binding.
 result=""
-if [[ ${1:-} != --standalone && ( -d "${CODEX_HOME:-$HOME/.codex}" || -d '/Applications/Codex.app' || -d "$HOME/Applications/Codex.app" ) ]]; then
+if [[ ${1:-} != --standalone && ( -d "${CODEX_HOME:-$HOME/.codex}" || -d '/Applications/ChatGPT.app' || -d '/Applications/Codex.app' || -d "$HOME/Applications/Codex.app" ) ]]; then
   map="${CODEX_HOME:-$HOME/.codex}/keybindings.json"
   if [[ -f $map && "$(/usr/bin/osascript -l JavaScript "$dest/scripts/keymap.js" native-hold "$map")" == selected ]]; then
     print -r -- "已沿用你揀嘅右 Option 長按聽寫。"
@@ -224,6 +224,7 @@ if [[ ${1:-} != --standalone && ( -d "${CODEX_HOME:-$HOME/.codex}" || -d '/Appli
     fi
   fi
 fi
+print -r -- '第一次開助手請揀語言、按儲存，並批准輔助使用同輸入監察。重開 ChatGPT 或 Codex 後，請確認聲音設定入面嘅長按聽寫係右 Option。'
 print -r -- "右 Control＋右 Option 圈選或停止畫面翻譯。"
 print -r -- "右 ⌥ 輸入原文；按住右 ⌘＋右 ⌥ 講嘢，放手就會輸入譯文。"
 print -r -- "Choose your reading and reply languages in the menu bar. App: $app"

@@ -4,17 +4,19 @@
 
 | Choose a download | What you get |
 | --- | --- |
-| [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Codex-Dictation-Only-macOS.zip) | A small Codex skill that configures right Option for native dictation. |
-| [聽寫＋翻譯 · Mac Beta 13](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13/Codex-IME-Dictation-6.2-Beta-13-Mac-Trial.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
+| [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13-hold-fix/Codex-Dictation-Only-Hold-Fix.zip) | A small Codex skill that configures right Option for native dictation. |
+| [聽寫＋翻譯 · Mac Beta 13 修正版](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13-hold-fix/Codex-IME-Dictation-Beta-13-Hold-Fix.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
 | [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
 ## 純聽寫點用
 
 1. 下載上面「純聽寫」，解壓後雙擊 **Install.command**。
 2. 用 ⌘Q 退出再開 Codex。喺 Codex 設定啟用全域聽寫。
-3. 保持速成，點一下聊天框。撳一下鍵盤右邊嘅 **Option**，講完再撳一下，文字就會入草稿。
+3. 保持速成，點一下聊天框。長按鍵盤右邊嘅 **Option**，講完放手，文字就會入草稿。
 
-To install, extract the chosen ZIP and double-click **Install.command**. Quit and reopen the Codex desktop app, enable global dictation in Codex settings, focus the composer and tap **right Option** to start and finish. To restore the previous shortcut, ask Codex to use the installed skill to undo the change.
+兩版都已修正右 Option 重複綁定。純 Skill 只設定原生聽寫快捷鍵。如果用速成錄到音但冇字，請揀上面嘅完整版，儲存語言設定並批准輔助使用同輸入監察。
+
+To install, extract the chosen ZIP and double-click **Install.command**. Quit and reopen the Codex desktop app, enable global dictation in Codex settings, focus the composer and hold **right Option** while speaking and release to insert text. To restore the previous shortcut, ask Codex to use the installed skill to undo the change.
 
 ## 完整翻譯版
 

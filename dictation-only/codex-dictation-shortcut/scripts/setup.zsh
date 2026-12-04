@@ -114,6 +114,11 @@ done
 (( locked )) || fail "另一個操作用緊鎖。若先前操作中斷，請檢查 $lock_dir/pid 嘅程序已結束，先移走該鎖目錄。"
 print -r -- "$$" > "$lock_dir/pid"
 regular_keymap
+# Keep the earlier toggle installer’s snapshot available for a second undo.
+hold_backup="$codex_dir/codex-ime-dictation-hold-backup"
+if [[ -e "$hold_backup" || -L "$hold_backup" || ( "$command_name" == apply && -d "$backup" ) ]]; then
+  backup="$hold_backup"
+fi
 [[ ! -L "$backup" ]] || fail "備份路徑係捷徑，請先檢查 $backup"
 
 if [[ "$command_name" == undo ]]; then

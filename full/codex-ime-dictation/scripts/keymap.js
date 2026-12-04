@@ -128,45 +128,27 @@ function loneLegacyToggle(globals, hints) {
     return globals.length === 0 && hints[hold].length === 0 && hints[tap].length > 0;
 }
 
-function chooseGlobal(globals, hints) {
-    if (loneLegacyToggle(globals, hints)) {
-        // On Mac the desktop promotes the old toggle to hold when it is the
-        // only stored value. Creating a tap override would undo that promotion.
-        if (hints[tap].every(isRightOption)) return hold;
-        throw new Error('發現舊版單鍵聽寫設定。請喺 Codex 按 ⌘/ 載入「鍵盤快捷鍵」，再重新安裝。');
-    }
-    const empty = [hold, tap].filter(command => !globals.some(row => row.command === command));
-    const matching = empty.find(command => hints[command].length > 0 && hints[command].every(isRightOption));
-    const available = matching || empty.find(command => hints[command].length === 0) ||
-        [hold, tap].find(command => globals.some(row => row.command === command && row.key === null));
-    if (!available) {
-        throw new Error('兩項全域聽寫快捷鍵都已有設定。請先喺 Codex「鍵盤快捷鍵」揀一項綁定右 Option，再重新安裝。');
-    }
-    return available;
-}
-
 function merge(rows, hints) {
     validateAssignments(rows);
     const before = JSON.stringify(rows);
-    const globals = rows.filter(row => row.command === hold || row.command === tap);
-    if (!globals.some(row => isRightOption(row.key))) {
-        const command = chooseGlobal(globals, hints);
-        const disabled = globals.find(row => row.command === command);
-        if (disabled) disabled.key = rightOption;
-        else rows.push({command, key: rightOption});
+    const existing = rows.find(row => row.command === hold);
+    if (existing && existing.key !== null && !isRightOption(existing.key)) {
+        throw new Error('長按聽寫已用其他快捷鍵。請喺聲音設定將長按聽寫改為右 Option。');
     }
-    // The native monitor normalizes RightAlt, but the in-app routing comparison
-    // compares shortcut strings. Use the same spelling on both sides.
-    rows.filter(row => targetCommands.includes(row.command) && isRightOption(row.key))
-        .forEach(row => { row.key = rightOption; });
+    if (!existing && hints[hold].some(key => !isRightOption(key))) {
+        throw new Error('請先確認舊版長按聽寫設定，再將右 Option 設為長按聽寫。');
+    }
+    if (existing) existing.key = rightOption;
+    else rows.push({command: hold, key: rightOption});
 
-    const composerRows = rows.filter(row => row.command === composer);
-    if (composerRows.length === 1 && composerRows[0].key === null) {
-        composerRows[0].key = rightOption;
-    } else if (!composerRows.some(row => row.key === rightOption)) {
-        // An explicit entry replaces the desktop default keybindings.
-        if (!composerRows.length) rows.push({command: composer, key: 'CmdOrCtrl+Shift+D'});
-        rows.push({command: composer, key: rightOption});
+    // The compatibility helper requires one exclusive right Option owner.
+    for (let i = rows.length - 1; i >= 0; i--) {
+        const row = rows[i];
+        if (row.command === composer && isRightOption(row.key)) rows.splice(i, 1);
+        if (row.command === tap && isRightOption(row.key)) row.key = null;
+    }
+    if (!rows.some(row => row.command === tap) && hints[tap].some(isRightOption)) {
+        rows.push({command: tap, key: null});
     }
     return JSON.stringify(rows) === before;
 }
