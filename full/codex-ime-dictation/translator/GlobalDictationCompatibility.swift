@@ -86,14 +86,14 @@ final class GlobalDictationCompatibility: NSObject {
         let app: NSRunningApplication
         let root: AXUIElement
         let window: AXUIElement?
-        let weChatWindow: CGWindowID?
+        let fallbackWindow: CGWindowID?
         let field: AXUIElement?
         let codexComposer: Bool
         let source: TISInputSource
         let sourceID: String
         let abc: TISInputSource
         let abcID: String
-        var physicalHold: Bool { codexComposer || weChatWindow != nil }
+        var physicalHold: Bool { codexComposer || fallbackWindow != nil }
     }
     private let log = Logger(subsystem: "local.codexskills.dictationrelay", category: "Compatibility")
     private var monitor: Any?
@@ -228,7 +228,9 @@ final class GlobalDictationCompatibility: NSObject {
         var recording = codexInput()
         if t.physicalHold {
             if !rightDown && timing.phase == .armed { finish(); return }
-            if !rightDown || now - pressTime < 0.18 { recording = false }
+            if t.codexComposer {
+                recording = rightDown && now - pressTime >= 0.24
+            } else if !rightDown || now - pressTime < 0.18 { recording = false }
         }
         let action = timing.update(now: now, microphone: recording,
                                    pasteboardCount: (leased || timing.phase == .recording) ? NSPasteboard.general.changeCount : 0)
@@ -299,7 +301,7 @@ final class GlobalDictationCompatibility: NSObject {
 
     private func sameWindow(_ t: Target) -> Bool {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == t.app.processIdentifier else { return false }
-        if let id = t.weChatWindow { return DraftDestination.frontWindowID(t.app.processIdentifier) == id }
+        if let id = t.fallbackWindow { return DraftDestination.frontWindowID(t.app.processIdentifier) == id }
         guard let window = t.window, let current = Self.axElement(t.root, kAXFocusedWindowAttribute) else { return false }
         return CFEqual(current, window)
     }
@@ -307,13 +309,20 @@ final class GlobalDictationCompatibility: NSObject {
     private func safeFocus(_ t: Target) -> Bool {
         guard !IsSecureEventInputEnabled() else { return false }
         if t.codexComposer {
+            if t.field == nil {
+                guard t.fallbackWindow != nil else { return false }
+                do {
+                    if try DraftDestination.focusedEditor(t.root) != nil { return true }
+                } catch { return false }
+                return Self.unexposedEditor(t.root)
+            }
             guard let original = t.field, let current = try? DraftDestination.focusedEditor(t.root) else { return false }
             return CFEqual(original, current)
         }
         let current = Self.axElement(t.root, kAXFocusedUIElementAttribute)
-        guard let field = current, let original = t.field else { return current == nil && t.field == nil && t.weChatWindow != nil }
+        guard let field = current, let original = t.field else { return current == nil && t.field == nil && t.fallbackWindow != nil }
         guard CFEqual(field, original) else { return false }
-        if t.weChatWindow != nil { return Self.weChatField(field) }
+        if t.fallbackWindow != nil { return Self.weChatField(field) }
         return Self.ordinaryField(field) && !Self.hasMarkedText(field)
     }
 
@@ -322,6 +331,13 @@ final class GlobalDictationCompatibility: NSObject {
         let ax = v as! AXValue
         var range = CFRange()
         return AXValueGetType(ax) == .cfRange && AXValueGetValue(ax, .cfRange, &range) && range.location >= 0 && range.length > 0
+    }
+
+    private static func unexposedEditor(_ root: AXUIElement) -> Bool {
+        guard let focus = axElement(root, kAXFocusedUIElementAttribute) else { return true }
+        let role = axRead(focus, kAXRoleAttribute) as? String ?? ""
+        return ["AXGroup", "AXWindow", "AXWebArea", "AXScrollArea", "AXUnknown", "AXApplication"].contains(role)
+            && axRead(focus, "AXProtectedContent") as? Bool != true && !hasMarkedText(focus)
     }
 
     private func capture() -> Target? {
@@ -337,17 +353,21 @@ final class GlobalDictationCompatibility: NSObject {
         guard !composer || CodexComposerHold.selected() else { return nil }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.15)
-        let field = composer ? try? DraftDestination.focusedEditor(root, preparing: app) : Self.axElement(root, kAXFocusedUIElementAttribute)
+        let field: AXUIElement?
+        do {
+            field = composer ? try DraftDestination.focusedEditor(root, preparing: app) : Self.axElement(root, kAXFocusedUIElementAttribute)
+        } catch { return nil }
         let window = Self.axElement(root, kAXFocusedWindowAttribute)
-        let weChatWindow = id == "com.tencent.xinWeChat" ? DraftDestination.frontWindowID(app.processIdentifier) : nil
+        let needsWindowID = id == "com.tencent.xinWeChat" || (composer && (field == nil || window == nil))
+        let fallbackWindow = needsWindowID ? DraftDestination.frontWindowID(app.processIdentifier) : nil
         if composer {
-            guard window != nil, field != nil else { return nil }
-        } else if weChatWindow != nil {
+            guard !needsWindowID || fallbackWindow != nil, field != nil || Self.unexposedEditor(root) else { return nil }
+        } else if fallbackWindow != nil {
             if let field, !Self.weChatField(field) { return nil }
         } else {
             guard window != nil, let field, Self.ordinaryField(field), !Self.hasMarkedText(field) else { return nil }
         }
-        return Target(app: app, root: root, window: window, weChatWindow: weChatWindow, field: field, codexComposer: composer,
+        return Target(app: app, root: root, window: window, fallbackWindow: fallbackWindow, field: field, codexComposer: composer,
                       source: source, sourceID: current, abc: abc, abcID: abcID)
     }
 

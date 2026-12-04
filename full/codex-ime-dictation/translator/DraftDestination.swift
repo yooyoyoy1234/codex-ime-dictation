@@ -39,6 +39,7 @@ final class DraftDestination: NSObject {
     private let documentID: Int?
     private let editor: AXUIElement?
     private let caret: Int?
+    private let fallbackFocus: AXUIElement?
     private var invalidated = false
     private var used = false
     private var inputMonitor: Any?
@@ -52,6 +53,7 @@ final class DraftDestination: NSObject {
         self.documentID = window.flatMap { Self.metadata($0, kAXDocumentAttribute) }
         self.editor = editor
         self.caret = caret
+        self.fallbackFocus = editor == nil ? Self.element(root, kAXFocusedUIElementAttribute) : nil
         super.init()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(activationChanged(_:)),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
@@ -125,6 +127,22 @@ final class DraftDestination: NSObject {
                 guard !hasMarkedText(e), (selection(e)?.length ?? 0) == 0 else { throw DeliveryError.selectedText }
                 return e
             }
+            // WebKit can expose an unfocused toolbar button as the focused
+            // element. Follow its parents only when the web area owns focus.
+            if role == kAXButtonRole, bool(e, kAXFocusedAttribute) == false {
+                var parent = element(e, kAXParentAttribute)
+                for _ in 0..<6 {
+                    guard let node = parent, bool(node, "AXProtectedContent") != true,
+                          bool(node, kAXEnabledAttribute) != false, bool(node, "AXReadOnly") != true else { break }
+                    let kind = attribute(node, kAXRoleAttribute) as? String
+                    if kind == "AXWebArea", bool(node, kAXFocusedAttribute) == true {
+                        guard !hasMarkedText(node), (selection(node)?.length ?? 0) == 0 else { throw DeliveryError.selectedText }
+                        return nil
+                    }
+                    guard kind == kAXGroupRole || kind == kAXScrollAreaRole else { break }
+                    parent = element(node, kAXParentAttribute)
+                }
+            }
             if [kAXButtonRole,kAXCheckBoxRole,kAXRadioButtonRole,kAXSliderRole,kAXPopUpButtonRole,
                 kAXMenuRole,kAXMenuItemRole,"AXLink"].contains(role) { throw DeliveryError.noEditor }
             if role == kAXWindowRole || role == kAXApplicationRole { break }
@@ -159,7 +177,11 @@ final class DraftDestination: NSObject {
     private func verifyDestination() throws {
         try Task.checkCancellation()
         guard !IsSecureEventInputEnabled(), sameWindow() else { throw DeliveryError.focusChanged }
-        let now = try Self.checkedEditor(Self.element(appElement,kAXFocusedUIElementAttribute))
+        let focus = Self.element(appElement, kAXFocusedUIElementAttribute)
+        let now = try Self.checkedEditor(focus)
+        if let fallbackFocus {
+            guard let focus, CFEqual(fallbackFocus, focus) else { throw DeliveryError.focusChanged }
+        }
         if let editor, let now {
             guard CFEqual(editor,now) else { throw DeliveryError.focusChanged }
             if let caret, let range = Self.selection(now), range.location != caret { throw DeliveryError.focusChanged }

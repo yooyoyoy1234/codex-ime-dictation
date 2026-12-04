@@ -1,4 +1,4 @@
-Codex Dictation Relay · Mac 6.2 Beta 12
+Codex Dictation Relay · Mac 6.2 Beta 13
 
 To auto-detect more spoken languages, install Homebrew and run zsh codex-ime-dictation/scripts/install-voice-languages.zsh from the extracted folder. The optional 574 MB Whisper model runs locally. Select Automatic under Sender’s language. Translation uses the existing Read in language and available translation packs.
 
