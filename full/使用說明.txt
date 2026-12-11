@@ -55,3 +55,6 @@
 其他 agent 可以用本機快捷鍵。要接上 MCP，執行 python3 ~/.agents/skills/codex-ime-dictation/scripts/agent_bridge.py config，再將輸出加入該客戶端嘅 MCP 設定。
 
 喺「更多設定」開語境及文法修正，可以揀「自然有禮」或「朋友口吻」。助手會對照聽寫原文同初稿；揀「本機優先，Codex 補修」時，會按需要交出今句、已有初稿、所揀語氣同同一視窗近期嘅上一句作修正。畫面翻譯獨立喺本機檢查，較長嘅段落可以喺波形選單揀「睇完整範圍譯文」。
+
+跨 Agent 本機預覽
+要 Agent 主動使用翻譯工具，可以喺安裝後另行雙擊「連接 Agent.command」，詳見「Agent Connect.md」。只用快捷鍵輸入草稿可以略過呢步。

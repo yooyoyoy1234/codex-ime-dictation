@@ -23,6 +23,10 @@ description: Set up translated drafts, keyboard shortcuts, screen translation an
 
 ## 其他 agent 同 Windows
 
+Mac 跨 Agent 預覽沿用完整版嘅全域快捷鍵。想用語音寫草稿，直接點入目標 App 輸入框再撳快捷鍵。只有要 Agent 主動調用翻譯工具先需要 MCP。預覽包嘅「連接 Agent.command」可以揀 Grok CLI、Gemini CLI、Cursor、Claude Desktop、VS Code 或 Codex CLI，亦可複製標準設定。唔好假設桌面 App 同同名 CLI 共用設定。
+
+用 Python 3.11 或以上執行 `python3 scripts/agent_connect.py check` 檢查本機四個工具，`test` 會試譯一個固定英文例句到日文。客戶端代號為 `grok`、`gemini`、`cursor`、`claude`、`vscode`、`codex`。`status 代號` 只核對設定，`config 代號` 產生片段。只按用戶指定用 `connect 代號` 加入或用 `remove 代號` 移除。唔好改信任選項。無 MCP 但可以行本機指令嘅 Agent 可以經標準輸入傳文字畀 `python3 scripts/agent_connect.py translate --target ja`。預覽包帶嘅腳本可直接使用，公開 Beta 15 包只有原有嘅 agent_bridge.py。
+
 支援 stdio MCP 嘅 agent 可以直接用呢個 skill 入面嘅 `scripts/agent_bridge.py`。Mac 用 Python 3.9 或以上執行 `python3 scripts/agent_bridge.py config` 取得本機絕對路徑設定。Windows 雙擊發行包內嘅 `Install.cmd`，裝好後開始功能表有「Screen Translate MCP」設定檔捷徑。將輸出嘅 server 加入用戶揀嘅 MCP 客戶端。唔好覆寫現有設定。沒有 MCP 嘅 agent 可以用同一腳本執行 `select`、`stop` 或 `settings`，一般聊天框亦可以直接用快捷鍵。
 MCP 有 `translate_text`、`select_translation_region`、`stop_screen_translation` 同 `open_translation_settings`。圈選要由用戶拖曳，呼叫工具只打開選取介面。文字翻譯走本機，工具唔會取得整個桌面或聊天草稿。
 

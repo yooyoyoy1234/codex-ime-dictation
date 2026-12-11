@@ -13,7 +13,7 @@ dest="${skills:a}/$skill"
 bundle='Codex Dictation Relay.app'
 app="${apps:a}/$bundle"
 receipt=.codex-ime-installed.sha256
-files=(SKILL.md agents/openai.yaml scripts/agent_bridge.py scripts/build-relay.zsh scripts/install-voice-languages.zsh
+files=(SKILL.md agents/openai.yaml scripts/agent_bridge.py scripts/agent_connect.py scripts/build-relay.zsh scripts/install-voice-languages.zsh
        translator/RelayApp.swift translator/RegionOverlay.swift translator/LiveScreenTranslation.swift translator/ScreenTranslation.swift translator/SpeechRevision.swift translator/TargetLanguagePicker.swift translator/TranslationEngine.swift
        translator/CodexTranslation.swift translator/DraftDestination.swift
        translator/HoldSpeech.swift translator/RightHandShortcut.swift translator/SystemHotKeys.swift translator/ShortcutWindow.swift translator/ScreenReader.swift translator/WelcomeWindow.swift

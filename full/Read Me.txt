@@ -33,3 +33,6 @@ Place the cursor in an editable field, then hold right Command + right Option wh
 “Try a sentence” previews a reply using language packs installed on your Mac. Open “More settings…” to choose your spoken language, set a known screen source language, or configure the optional Codex fallback. macOS asks for access when you enable the features that need it.
 
 In More settings, select context and grammar for dictated replies, then choose Everyday polite or Among friends. The editor compares the transcript with a tentative translation. With the Codex fallback enabled, the current utterance, its first translation when available, the selected tone and the previous sentence from the same window may be sent for revision. Screen translation uses separate local checks. If a caption is too long, choose Read full translation in the waveform menu. In the one-time screenshot panel, you can also request a Codex review of an existing translation. This sends the selected text and its draft when you press the review button.
+
+Optional Mac Agent Connect preview
+Open 連接 Agent.command after installation if you want an agent to call translation tools. See Agent Connect.md. Shortcuts work independently.
