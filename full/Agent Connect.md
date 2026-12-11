@@ -1,6 +1,6 @@
 # Agent Connect · Mac 預覽版
 
-已經裝咗 [Mac 完整版 Beta 15](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/tag/desktop-beta-15) 就可以直接試。保留原來嘅 App、語言同快捷鍵。**唔需要裝已封存嘅純聽寫 Skill。**
+裝好同一個資料夾入面嘅 Mac 完整版，或者已經裝咗 [Mac 完整版 Beta 15](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/tag/desktop-beta-15) 就可以直接試。保留原來嘅 App、語言同快捷鍵。**唔需要裝已封存嘅純聽寫 Skill。**
 
 ## 我想喺其他 Agent 講嘢出字
 
@@ -21,6 +21,8 @@
 ## 資料同測試範圍
 
 Agent 可要求翻譯提供嘅文字、打開圈選、停止畫面翻譯或打開設定。工具唔會將桌面截圖、草稿或咪高峰交畀 Agent，亦唔會代你傳送訊息。文字翻譯喺 Mac 本機執行，但你貼入 Agent 嘅文字同工具回傳嘅譯文，仍受該 Agent 嘅資料處理方式影響。
+
+草稿實測用速成同本機合成嘅廣東話錄音。Grok Bot、Muse 同 Cursor 嘅實際聊天框都見到原文同英文譯文。測試經本機錄音檔辨認後調用完整版寫入程式，未覆蓋實體快捷鍵同咪高峰收音。
 
 實測 Grok CLI 列出四個工具、Gemini CLI 喺信任嘅測試目錄連線、Codex CLI 讀到設定。本機有經 MCP 英譯日試譯。六款 Agent 嘅設定已做自動測試，仍需逐款用真實對話驗證。
 

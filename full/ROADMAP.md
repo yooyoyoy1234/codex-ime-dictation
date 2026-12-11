@@ -9,13 +9,15 @@
 - [x] 選單列顯示權限同快捷鍵監聽狀態。未能確認貼入草稿時，可直接複製上次結果。
 - [ ] 實機試用。喺速成及拼音分別試 Codex 原生右 Option、助手翻譯草稿、圈選畫面同外置鍵盤。確認新舊 Mac 升級後嘅權限提示、語音啟動、草稿同原來輸入法。唔好傳送測試訊息。
 
-## 跨 Agent 連接 · Mac 本機預覽
+## 跨 Agent 連接 · Mac Beta 16 本機預覽
 
 - [x] 沿用 Beta 15 完整版。同一套快捷鍵可喺支援嘅輸入框填入草稿，唔需要登記 MCP。純聽寫版繼續封存。
 - [x] 加入可選嘅「連接 Agent.command」同命令列試譯。只喺用戶指定嘅客戶端加入或移除設定。提供通用 MCP 設定畀其他客戶端。
 - [x] 暫存設定測試。Grok CLI 列出四個工具，Gemini CLI 喺信任嘅測試目錄連線，Codex CLI 讀取設定。Mac 本機經 MCP 試譯英語至日文。
 - [ ] 逐一驗證六款客戶端由對話呼叫到譯文，測試取消圈選、權限提示、升級後重新連接。Grok Bot 同 Grok CLI 分開測試。記錄支援版本同未支援情況。
-- [ ] 用 Muse、Grok Bot 同其他常用 Agent 嘅真實輸入框試原文、譯文、組字中、轉視窗同密碼欄，確認無誤送或重複貼入。
+- [x] 在速成下用本機合成嘅廣東話錄音驗證原文同英譯。Grok Bot 1.11.1、Cursor 3.34.8 逐字讀回並核對畫面，Muse 16.0 以輸入框畫面核對。測試用 Apple DictationTranscriber 讀取錄音，再經完整版 SpeechRevision 同 DraftDestination 寫入，無傳送測試訊息。
+- [x] 修正英文問路時將「最近」錯譯為 recently。加入距離、時間同唔相關語句嘅回歸測試。
+- [ ] 逐款試實體快捷鍵、咪高峰同原生聽寫，另試組字中、轉視窗同密碼欄，確認無誤送或重複貼入。
 
 喺 full 目錄執行 `python3 -B tests/AgentConnect.py`。完整測試用 Python 3.11 或以上。測試資料只寫入臨時資料夾。使用方法見 [Agent Connect](Agent%20Connect.md)。
 
@@ -42,4 +44,12 @@ for test in RightHandShortcutHold CustomShortcuts StandardHotKeys ShortcutRegist
 done
 ```
 
-用 `zsh tests/NoInputSwitch.zsh 新版解壓目錄 舊版解壓目錄` 檢查兩種架構、全新安裝、重裝同升級。目錄內應有 Install.command，舊版用 Beta 13 或 14。測試會喺臨時目錄執行安裝程式，唔會啟動助手。
+用 `zsh tests/NoInputSwitch.zsh 新版解壓目錄 舊版解壓目錄` 檢查兩種架構、全新安裝、重裝同升級。目錄內應有 Install.command，舊版用 Beta 13、14 或 15。測試會喺臨時目錄執行安裝程式，唔會啟動助手。
+
+用以下指令驗證「最近」嘅語境。已裝中英翻譯同本機模型嘅 Mac 可以再加 `--local` 跑試譯。
+
+```zsh
+d=$(mktemp -d)
+swiftc -swift-version 5 codex-ime-dictation/translator/{SpeechRevision,CodexTranslation,TranslationEngine,TargetLanguagePicker}.swift tests/SpokenDirections.swift -o "$d/directions"
+"$d/directions"
+```

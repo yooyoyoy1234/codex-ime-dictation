@@ -5,7 +5,7 @@ description: Set up translated drafts, keyboard shortcuts, screen translation an
 
 # 跨輸入法聽寫及翻譯
 
-- **Mac 完整版 Beta 15 自訂快捷鍵。** 打開選單列波形 →「自訂快捷鍵…」。點選左、右兩欄嘅 ⌃ Control、⌥ Option、⌘ Command 或 ⇧ Shift。純修飾鍵組合分左右，每行兩粒。額外嘅原文聽寫預設關閉，亦可以單用 Control、Command 或左 Option。
+- **Mac 完整版 Beta 16 預覽版自訂快捷鍵。** 打開選單列波形 →「自訂快捷鍵…」。點選左、右兩欄嘅 ⌃ Control、⌥ Option、⌘ Command 或 ⇧ Shift。純修飾鍵組合分左右，每行兩粒。額外嘅原文聽寫預設關閉，亦可以單用 Control、Command 或左 Option。
 想用字母或數字，喺「主鍵」揀 A–Z 或 0–9，再配 Control 或 Command，例如 Control＋Shift＋J。F1–F12 可以單用，部份鍵盤要加按 fn。加咗主鍵之後，左右修飾鍵都用得，兩欄會同步。字母按美式鍵盤實體位置識別。
 撳 × 清空一行即停用嗰組掣。「儲存」即時生效，「還原預設」再儲存可重設助手快捷鍵。助手會檢查重複鍵、常用編輯鍵同 macOS 拒絕登記嘅組合，未必認到其他 App 私下監聽嘅快捷鍵。撞掣時請換一組。
 波形 →「權限與快捷鍵」可查看各項權限，按該項開啟系統設定。更新後如需重新授權，完成後揀「重新檢查權限」，按 macOS 提示重開。畫面翻譯先需要螢幕錄製。譯文未能直接貼入時，喺波形選單揀「複製上次結果」，再手動貼入。結果只暫存喺記憶體，退出助手前請先複製。

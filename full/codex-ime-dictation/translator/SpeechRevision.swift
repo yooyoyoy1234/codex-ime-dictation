@@ -92,8 +92,23 @@ enum SpeechRevision {
     Output only the translated message in the requested field. Do not answer the speaker or add notes.
     """
 
+    // 最近 can mark time or distance. Only resolve a superlative attached
+    // to a place in a directions question. Leave e.g. 最近的新聞 alone.
+    private static func directions(_ text: String) -> String {
+        guard text.contains("最近") else { return text }
+        let place = #"(?:地[鐵铁]站|港[鐵铁]站|火[車车]站|巴士站|公交站|[車车]站|高[鐵铁]站|出口|洗手[間间]|[廁厕]所|餐[廳厅]|便利店|[醫医]院|[藥药]房|酒店|超市|[銀银]行|停[車车][場场]|加油站|[機机][場场])"#
+        let question = #"(?:在哪|哪[裏裡里]|喺邊|邊度|怎[麼么][走去]|點[去行]|如何到|怎[樣样][去走])"#
+        // Keep the question and the place adjacent. An unrelated question
+        // later in the message must not change a reference to a recent event.
+        let pattern = #"(?<![離离距])(?<![離离距]我)最近([的嘅])(?="# + place + #"[\s，,]*"# + question + ")"
+        return text.replacingOccurrences(of: pattern, with: "距離最近$1", options: .regularExpression)
+    }
+
     static func vocabulary(for text: String) -> String {
         var hints = [String]()
+        if directions(text) != text {
+            hints.append("In this directions question 最近的 or 最近嘅 before a place means nearest in distance. Preserve that comparison.")
+        }
         if text.contains("雨景") || text.contains("语境") || text.contains("語境") {
             hints.append("In Cantonese 雨景 and 語境 sound alike. Grammar or wording points to linguistic context. Rain, windows and photography point to a rainy scene. Use the actual sentence.")
         }
@@ -119,7 +134,7 @@ enum SpeechRevision {
         guard ["zh", "yue"].contains(spoken.language.languageCode?.identifier) else { return source }
         let conversation = source + " " + (input.previousUtterance ?? "")
         let languageTopic = ["文法", "語法", "语法", "用詞", "用词", "對話", "对话", "口語", "口语", "翻譯", "翻译", "傾偈", "語言", "语言", "語境", "语境", "句子", "段話", "段說話"]
-        guard languageTopic.contains(where: conversation.contains) else { return source }
+        guard languageTopic.contains(where: conversation.contains) else { return directions(source) }
         let boundaries = CharacterSet(charactersIn: "，,。！？!?；;\n")
         let weather = ["落雨", "下雨", "雨天", "天氣", "天气", "攝影", "摄影", "影相", "拍攝", "拍摄", "雨傘", "雨伞", "窗外", "風景", "风景", "影低", "拍下"]
         let hasWeather = weather.contains(where: source.contains)
@@ -139,7 +154,7 @@ enum SpeechRevision {
                 result += normalize(clause) + String(char); clause = ""
             } else { clause.append(char) }
         }
-        return result + normalize(clause)
+        return directions(result + normalize(clause))
     }
 
     static func render(_ text: String, target: LanguageChoice, spoken: Locale, previous: String?,
@@ -268,6 +283,10 @@ enum SpeechRevision {
             }
             let output = wording(result)
             if !output.isEmpty && (output == wording(prepared) || output == wording(original)) { return false }
+        }
+        if code == "en", directions(original) != original,
+           result.range(of: #"(?i)\b(nearest|closest|shortest distance)\b"#, options: .regularExpression) == nil {
+            return false
         }
         guard code == "ja" else { return true }
         if japaneseGrammarIssue(result, source: original) != nil { return false }

@@ -50,8 +50,8 @@ for build_pid in "${jobs_to_wait[@]}"; do wait "$build_pid" || compile_failed=1;
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleShortVersionString</key><string>6.2</string>
-  <key>CFBundleVersion</key><string>29</string>
-  <key>DictationRelayChannel</key><string>Beta 15</string>
+  <key>CFBundleVersion</key><string>30</string>
+  <key>DictationRelayChannel</key><string>Beta 16 Preview</string>
   <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Voice message</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.audio</string><string>org.xiph.ogg-audio</string><string>org.xiph.opus</string></array></dict></array>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Agent Screen Translate</string><key>CFBundleURLSchemes</key><array><string>agent-screen-translate</string></array></dict></array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>

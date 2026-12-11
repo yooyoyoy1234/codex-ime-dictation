@@ -28,6 +28,8 @@ install_beta() {
   codesign --verify --strict --all-architectures "$CODEX_IME_APPS_DIR/Codex Dictation Relay.app"
   cmp "$bin" "$CODEX_IME_APPS_DIR/Codex Dictation Relay.app/Contents/MacOS/DictationRelay"
   test -f "$skill/translator/SystemHotKeys.swift"
+  cmp "$pkg/codex-ime-dictation/scripts/agent_connect.py" "$skill/scripts/agent_connect.py"
+  cmp "$pkg/codex-ime-dictation/translator/SpeechRevision.swift" "$skill/translator/SpeechRevision.swift"
 }
 install_beta
 [[ -z "$(ls -A "$CODEX_HOME")" ]] || reject "fresh install created a host setting"
@@ -37,11 +39,21 @@ install_beta
 cmp "$d/keys" "$CODEX_HOME/keybindings.json"
 print 'PASS both architectures, fresh install and reinstall with custom native bindings'
 if [[ -n "$old" ]]; then
-  for mode in pristine edited; do
+  modes=(pristine)
+  if [[ -f "$old/codex-ime-dictation/scripts/setup.zsh" ]]; then
+    modes+=(edited)
+  fi
+  for mode in "${modes[@]}"; do
     export CODEX_IME_SKILLS_DIR="$d/$mode/skills" CODEX_IME_APPS_DIR="$d/$mode/apps"
     skill="$CODEX_IME_SKILLS_DIR/codex-ime-dictation"
     "$old/Install.command" --standalone > "$d/old.log"
-    for rel in "${retired[@]}"; do [[ -f "$skill/$rel" ]] || reject "bad fixture $rel"; done
+    for rel in "${retired[@]}"; do
+      if [[ -f "$old/codex-ime-dictation/$rel" ]]; then
+        [[ -f "$skill/$rel" ]] || reject "bad fixture $rel"
+      else
+        [[ ! -e "$skill/$rel" ]] || reject "unexpected retired file $rel"
+      fi
+    done
     if [[ $mode == edited ]]; then print '# custom note' >> "$skill/scripts/setup.zsh"; cp "$skill/scripts/setup.zsh" "$d/preserved"; fi
     print 'user file' > "$skill/notes.txt"
     install_beta

@@ -1,4 +1,6 @@
-Codex Dictation Relay · Mac 6.2 Beta 15
+Codex Dictation Relay · Mac 6.2 Beta 16 Preview
+
+This preview includes optional Agent Connect setup. Ordinary voice drafts work independently. Contextual English translation now distinguishes distance from time in Chinese directions questions.
 
 This release never switches keyboard input sources or edits Codex shortcuts. Existing bindings are preserved. For native dictation alone, configure hold-to-dictate in Codex. With Codex closed, the enabled companion can still use Apple Speech for right Option dictation.
 
