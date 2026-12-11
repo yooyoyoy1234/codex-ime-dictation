@@ -13,18 +13,20 @@
 
 | Choose a download | What you get |
 | --- | --- |
-| [聽寫＋翻譯 · Mac Beta 13 · MacBook 快捷鍵版](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13-macbook/Codex-IME-Dictation-Beta-13-MacBook.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
+| [聽寫＋翻譯 · Mac Beta 15 · 自訂快捷鍵](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-15/Codex-IME-Dictation-Beta-15-Mac.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
 | [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
 
+[Beta 15 發佈說明及 SHA-256](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/tag/desktop-beta-15) · [快速使用說明](full/由此開始%20-%20快速使用說明.txt)
+
 ## 完整翻譯版
 
-**Mac 6.2 Beta 15 原始碼** 已移除聽寫期間自動轉換輸入法嘅功能。安裝同升級都唔會改 Codex 快捷鍵。波形選單提供「自訂快捷鍵…」、「權限與快捷鍵」同「複製上次結果」。英文字母同數字可配 Control 或 Command，F1–F12 亦可單用。詳見[使用說明](full/使用說明.txt)及[開發路線](full/ROADMAP.md)。
+**Mac 6.2 Beta 15** 已移除聽寫期間自動轉換輸入法嘅功能。安裝同升級都唔會改 Codex 快捷鍵。波形選單提供「自訂快捷鍵…」、「權限與快捷鍵」同「複製上次結果」。英文字母同數字可配 Control 或 Command，F1–F12 亦可單用。詳見[使用說明](full/使用說明.txt)及[開發路線](full/ROADMAP.md)。
 
-The Mac Beta 15 source leaves your input method and native Codex bindings untouched. It adds customizable shortcuts, permission checks and recovery for drafts that could not be inserted. Check the version in the download table above before installing.
+Mac Beta 15 leaves your input method and native Codex bindings untouched. It adds customizable shortcuts, permission checks and recovery for drafts that could not be inserted.
 
 
-**Mac 6.2 Beta 13** 改善速成長按右 Option 聽寫，並擴展翻譯草稿自動貼上。按住右 Command＋右 Option 講嘢，放手後譯文會填入原本嘅輸入框。已測試 macOS 原生同 WebKit 文字框，其他 App 嘅支援視乎輸入框實作。
+解壓 ZIP，雙擊「安裝.command」，揀好語言後按「儲存」。按住右 Command＋右 Option 講嘢，放手後譯文會填入原本嘅輸入框。已測試 macOS 原生同 WebKit 文字框，其他 App 嘅支援視乎輸入框實作。
 
 可以喺 WhatsApp 語音泡泡下面睇譯文，唔使播錄音。喺選單列波形開啟「自動翻譯新收到嘅 WhatsApp 語音」，打開對話，見到新收到嘅語音就會自動翻譯。舊語音可以移滑鼠上去撳「譯」。譯過嘅語音會喺你部 Mac 按對話分夾儲存。第一次取得音檔時，WhatsApp 儲存選單可能會短暫出現。
 
