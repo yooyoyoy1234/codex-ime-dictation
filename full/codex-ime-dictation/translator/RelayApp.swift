@@ -1,15 +1,16 @@
 import AppKit
 import ApplicationServices
 import OSLog
+import AVFoundation
+import Speech
 
 @MainActor
-private final class Relay: NSObject, NSApplicationDelegate {
+private final class Relay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private enum Phase { case idle, recording, working }
     // Diagnostic milestones contain no audio, transcript, destination or key events.
     private let log = Logger(subsystem: "local.codexskills.dictationrelay", category: "Dictation")
     private let defaults = UserDefaults.standard
     private let speech = HoldSpeech()
-    private let compatibility = GlobalDictationCompatibility()
     private lazy var keys = RightHandShortcut(onDown: { [weak self] in self?.pressed() },
         onUp: { [weak self] in self?.released() }, onCancel: { [weak self] in self?.cancelRecording() },
         onScreen: { [weak self] in self?.toggleLiveScreen() },
@@ -19,10 +20,14 @@ private final class Relay: NSObject, NSApplicationDelegate {
             self.pressed(original: true)
             return self.phase == .recording
         })
+    private lazy var shortcutWindow = ShortcutWindow()
+    private let screenKeys = NSTextField(labelWithString: "")
+    private let speechKeys = NSTextField(labelWithString: "")
     private var phase: Phase = .idle
     private var hasSpeechPermission = false
     private var activation: Task<Void, Never>?
     private var waitingForPrivacy = false
+    private var requestedInputMonitoring = false
     private var sawMissingAccessibility = false
     private var requestedRelaunch = false
     private var pendingPrivacyCheck: Timer?
@@ -108,6 +113,12 @@ private final class Relay: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         ScreenReader.prepare()
+        keys.configure(RelayBindings.load(defaults))
+        keys.onExtraOriginal = { [weak self] in
+            guard let self, self.phase == .idle else { return false }
+            self.pressed(original: true)
+            return self.phase == .recording
+        }
         buildSettings()
         buildRecovery()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -135,14 +146,11 @@ private final class Relay: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         incomingVoice.stop(); whatsAppVoice.stop(); voiceMessages.cancel()
         activation?.cancel(); pendingPrivacyCheck?.invalidate()
-        liveScreen.stop(); screenTranslation.cancel(); keys.stop(); compatibility.disable(); recordingLimit?.cancel(); job?.cancel(); speech.cancel()
+        liveScreen.stop(); screenTranslation.cancel(); keys.stop(); recordingLimit?.cancel(); job?.cancel(); speech.cancel()
     }
 
     private func configureMonitors() {
         _ = keys.start()
-        if defaults.object(forKey:"nativeCompatibility") == nil || defaults.bool(forKey:"nativeCompatibility") {
-            if AXIsProcessTrusted() && CGPreflightListenEventAccess() { _ = compatibility.enable() }
-        } else { compatibility.disable() }
     }
     private func enableTranslation() {
         guard activation == nil else { return }
@@ -157,8 +165,6 @@ private final class Relay: NSObject, NSApplicationDelegate {
                 if !AXIsProcessTrusted() {
                     let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
                     _ = AXIsProcessTrustedWithOptions([key:true] as CFDictionary)
-                } else if !CGPreflightListenEventAccess() {
-                    _ = CGRequestListenEventAccess()
                 }
                 if completePrivacySetup() { return }
                 if pendingPrivacyCheck == nil {
@@ -186,6 +192,14 @@ private final class Relay: NSObject, NSApplicationDelegate {
             return false
         }
         if !keys.start() {
+            if !CGPreflightListenEventAccess() {
+                if !requestedInputMonitoring {
+                    requestedInputMonitoring = true
+                    _ = CGRequestListenEventAccess()
+                }
+                privacyStatus("請開輸入監察", hint: "波形選單 → 權限與快捷鍵 → 輸入監察，開啟 Codex Dictation Relay。")
+                return false
+            }
             if sawMissingAccessibility, !requestedRelaunch, !ProcessInfo.processInfo.arguments.contains("--refresh-grant"),
                phase == .idle, savedResult.isEmpty, pendingSource.isEmpty {
                 // macOS can keep pre-approval keyboard access cached in this process.
@@ -206,15 +220,15 @@ private final class Relay: NSObject, NSApplicationDelegate {
                     }
                 }
             } else if !requestedRelaunch {
-                privacyStatus("請開輸入監察", hint: "請喺 macOS「輸入監察」開啟 Codex Dictation Relay，按系統提示重開。")
+                privacyStatus("請重開聽寫翻譯", hint: "已授權但快捷鍵未啟動。請退出再開「聽寫翻譯」。")
             }
             return false
         }
         pendingPrivacyCheck?.invalidate(); pendingPrivacyCheck = nil
         waitingForPrivacy = false
         defaults.set(true,forKey:"holdTranslationSetupV3")
-        log.notice("Shortcut ready")
-        configureMonitors()
+        if keys.unavailableRows.isEmpty { log.notice("Shortcut ready") }
+        else { log.notice("Some shortcuts unavailable") }
         hint.stringValue = ""
         activity = ""; refreshStatus()
         if preferences.isVisible {
@@ -235,8 +249,18 @@ private final class Relay: NSObject, NSApplicationDelegate {
         let liveStatus = liveScreen.selecting ? "圈選範圍" : (liveScreen.running ? "範圍翻譯中" : "")
         let statusText = screenTranslation.activity ?? (!activity.isEmpty ? activity : liveStatus)
         status.button?.title = statusText.isEmpty ? "" : " " + statusText
-        status.button?.toolTip = RelayUI.text("Press left Control + left Option to select an area or stop translating.")
+        let screen = keys.bindings.screenTitle
+        let voice = keys.bindings.title(for: 1)
+        screenKeys.stringValue = screen.isEmpty ? RelayUI.text("Select screen region…") : screen
+        speechKeys.stringValue = voice.isEmpty ? "—" : voice
+        status.button?.toolTip = RelayUI.text("Screen translation") + "  " + screenKeys.stringValue
         let menu = NSMenu()
+        if !keys.unavailableRows.isEmpty {
+            let names = keys.unavailableRows.map { keys.bindings.title(for: $0) }.joined(separator: ", ")
+            let item = menu.addItem(withTitle: RelayUI.text("Shortcut unavailable. Choose another combination.") + " " + names,
+                                    action: #selector(showShortcuts), keyEquivalent: "")
+            item.target = self
+        }
         if let recordingIssue {
             menu.addItem(withTitle: recordingIssue, action: nil, keyEquivalent: "")
             menu.addItem(.separator())
@@ -281,17 +305,67 @@ private final class Relay: NSObject, NSApplicationDelegate {
         file.target = self; file.isEnabled = !voiceMessages.busy
         let quick = menu.addItem(withTitle: RelayUI.text("Translation languages") + "…", action: #selector(showLanguages), keyEquivalent: "")
         quick.target = self
+        let shortcuts = menu.addItem(withTitle: RelayUI.text("Keyboard shortcuts") + "…", action: #selector(showShortcuts), keyEquivalent: "")
+        shortcuts.target = self
+        shortcuts.isEnabled = phase == .idle && !liveScreen.selecting
+        let diagnostic = menu.addItem(withTitle: RelayUI.text("Permissions & shortcuts"), action: nil, keyEquivalent: "")
+        let checks = NSMenu()
+        checks.autoenablesItems = false
+        checks.delegate = self
+        diagnostic.submenu = checks
         let configure = menu.addItem(withTitle:RelayUI.text("More settings…"), action:#selector(showSettings), keyEquivalent:"")
         configure.target = self
         if !savedResult.isEmpty || !pendingSource.isEmpty {
             let view = menu.addItem(withTitle:RelayUI.text("Show last result…"), action:#selector(showRecovery), keyEquivalent:"")
             view.target = self
+            let copy = menu.addItem(withTitle: RelayUI.text("Copy last result"), action: #selector(copyResult), keyEquivalent: "")
+            copy.target = self
+            copy.isEnabled = phase == .idle
         }
         menu.addItem(.separator())
         let quit = menu.addItem(withTitle:RelayUI.text("Quit"), action:#selector(quitApp),keyEquivalent:"")
         quit.target = self
         status.menu = menu
     }
+    // Read permissions only when this submenu opens. No screen or audio is captured.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        func entry(_ title: String, ready: Bool, pane: String) {
+            let item = menu.addItem(withTitle: RelayUI.text(title) + " · " + RelayUI.text(ready ? "Allowed" : "Check access"),
+                                    action: #selector(openPrivacy(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = pane
+            item.image = NSImage(systemSymbolName: ready ? "checkmark.circle" : "exclamationmark.circle", accessibilityDescription: nil)
+        }
+        entry("Microphone", ready: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized, pane: "Microphone")
+        entry("Speech recognition", ready: SFSpeechRecognizer.authorizationStatus() == .authorized, pane: "SpeechRecognition")
+        entry("Accessibility", ready: AXIsProcessTrusted(), pane: "Accessibility")
+        entry("Input monitoring", ready: CGPreflightListenEventAccess(), pane: "ListenEvent")
+        entry("Screen recording (optional)", ready: CGPreflightScreenCaptureAccess(), pane: "ScreenCapture")
+        menu.addItem(.separator())
+        let keyStatus = keys.isListening && CGPreflightListenEventAccess() && keys.unavailableRows.isEmpty ? "Shortcuts active" : "Check shortcuts"
+        let keyItem = menu.addItem(withTitle: RelayUI.text(keyStatus), action: #selector(showShortcuts), keyEquivalent: "")
+        keyItem.target = self
+        keyItem.isEnabled = phase == .idle
+        let retry = menu.addItem(withTitle: RelayUI.text("Recheck access"), action: #selector(recheckAccess), keyEquivalent: "")
+        retry.target = self
+        retry.isEnabled = phase == .idle
+    }
+
+    @objc private func openPrivacy(_ sender: NSMenuItem) {
+        guard let pane = sender.representedObject as? String,
+              let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_" + pane) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func recheckAccess() {
+        guard phase == .idle else { return }
+        guard languagesChosen else { showLanguages(); return }
+        configureMonitors()
+        refreshStatus()
+        enableTranslation()
+    }
+
     private func voiceMessageChanged() {
         guard status != nil else { return }
         whatsAppVoice.busy = voiceMessages.busy; refreshStatus()
@@ -328,7 +402,6 @@ private final class Relay: NSObject, NSApplicationDelegate {
     @objc private func openVoiceFile() { voiceMessages.chooseFile() }
     @objc private func startLiveScreen() {
         guard phase == .idle, screenTranslation.activity == nil else { return }
-        compatibility.translationGestureBegan()
         liveScreen.select()
     }
     private func toggleLiveScreen() {
@@ -381,7 +454,6 @@ private final class Relay: NSObject, NSApplicationDelegate {
             hint.stringValue = "首次使用請按「儲存設定」，允許咪高峰及語音辨識，之後再按住兩個掣。"
             return
         }
-        compatibility.translationGestureBegan()
         recordingIssue = nil
         activeRequest = UUID()
         deliveryNote = ""
@@ -587,16 +659,28 @@ private final class Relay: NSObject, NSApplicationDelegate {
         let speechSettings = NSStackView(views: [label(RelayUI.text("I speak")), spokenInput])
         let actions = NSStackView(views: [
             NSButton(title:RelayUI.text("Save"),target:self,action:#selector(saveSettings)),
+            NSButton(title:RelayUI.text("Keyboard shortcuts") + "…",target:self,action:#selector(showShortcuts)),
             NSButton(title:RelayUI.text("Select screen region…"),target:self,action:#selector(selectFromSettings))])
         let languages = NSStackView(views: [screenTarget, voiceTarget])
         languages.orientation = .horizontal; languages.alignment = .top
         languages.distribution = .fillEqually; languages.spacing = 18
         layout(preferences,[languages, label(RelayUI.text("Screen translation"),bold:true),
-            label(RelayUI.text("Press left Control + left Option to select an area or stop translating.")), screenSettings,
-            label(RelayUI.text("Dictation"),bold:true),label(RelayUI.text("Hold right Command + right Option to dictate a translated reply.")),
+            screenKeys, screenSettings,
+            label(RelayUI.text("Dictation"),bold:true),speechKeys,
             speechSettings,revisionInput,toneRow,allowAccount,actions,hint])
         if let content = preferences.contentView {
             languages.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -40).isActive = true
+        }
+    }
+    @objc private func showShortcuts() {
+        guard phase == .idle else { return }
+        shortcutWindow.show(keys.bindings) { [weak self] next in
+            guard let self else { return [] }
+            let failed = self.keys.apply(next)
+            guard failed.isEmpty else { return failed }
+            next.save(self.defaults)
+            self.refreshStatus()
+            return []
         }
     }
     @objc private func selectFromSettings() {
@@ -662,7 +746,6 @@ private final class Relay: NSObject, NSApplicationDelegate {
         next.save(to: defaults)
         if let locale = spokenInput.selectedItem?.representedObject as? String { defaults.set(locale,forKey:"speechLocale") }
         defaults.set(allowAccount.state == .on,forKey:"accountFallback")
-        defaults.set(true,forKey:"nativeCompatibility")
         let source = screenSourceInput.selectedItem?.representedObject as? String ?? ""
         let changedSource = source != (defaults.string(forKey: "screenSourceLanguage") ?? "")
         defaults.set(source, forKey: "screenSourceLanguage")
@@ -690,8 +773,9 @@ private final class Relay: NSObject, NSApplicationDelegate {
     }
     @objc private func copyResult() {
         let value = savedResult.isEmpty ? pendingSource : savedResult
-        guard !value.isEmpty else { return }
-        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(value,forType:.string)
+        guard phase == .idle, !value.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        guard NSPasteboard.general.setString(value, forType: .string) else { return }
         pendingSource = ""; savedResult = ""; pendingChoice = nil; pendingRevision = nil; recoveryText.string = ""
         recovery.orderOut(nil); activity = ""; refreshStatus()
     }

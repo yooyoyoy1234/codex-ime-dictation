@@ -1,4 +1,14 @@
-Codex Dictation Relay · Mac 6.2 Beta 13
+Codex Dictation Relay · Mac 6.2 Beta 15
+
+This release never switches keyboard input sources or edits Codex shortcuts. Existing bindings are preserved. For native dictation alone, configure hold-to-dictate in Codex. With Codex closed, the enabled companion can still use Apple Speech for right Option dictation.
+
+Keyboard shortcuts
+Open the waveform menu → Keyboard shortcuts. Choose two left or right modifiers. Extra dictation also accepts a single Control, Command or left Option.
+Alternatively, choose A–Z or 0–9 in the Key column with Control or Command, e.g. Control + Shift + J. F1–F12 also work alone. You may need fn on a MacBook. With a main key, modifiers on either side work and their controls mirror each other. Letters use physical US keyboard positions.
+Click × to disable a row, then Save. Restore defaults and Save resets only the companion shortcuts. Duplicate bindings, common editing shortcuts and combinations rejected by macOS are flagged. Other apps can still listen for the same keys.
+Open Permissions & shortcuts to check access. Click an item for System Settings, then Recheck access. Screen recording is optional for screen translation. If a draft could not be inserted, use Copy last result in the menu before quitting. Recovery text stays in memory.
+
+The examples below use the defaults.
 
 To auto-detect more spoken languages, install Homebrew and run zsh codex-ime-dictation/scripts/install-voice-languages.zsh from the extracted folder. The optional 574 MB Whisper model runs locally. Select Automatic under Sender’s language. Translation uses the existing Read in language and available translation packs.
 
@@ -11,8 +21,6 @@ Your translated voice messages are saved in ~/WhatsApp Voice Messages/Conversati
 The first time a message is archived, the relay uses WhatsApp’s Save to Downloads command and moves the new export out of Downloads. WhatsApp’s menu or its recently-saved confirmation may appear briefly on this first export. macOS may ask for Downloads access once. Closing the caption keeps the archived audio. Automatic translation uses the speech and translation languages installed on your Mac.
 
 Automatic recognition compares the languages available on your Mac. For a different source language, choose “Show voice message translation” in the waveform menu and click “Transcribe again” after choosing the language. Audio goes to Apple’s online recognizer only if you choose that option for the message. If local translation is unavailable, “Translate text with Codex” sends the transcript to your account.
-
-To hold right Option for native dictation, assign it to the hold shortcut under Dictation in ChatGPT or Codex. Clear right Option from Voice conversation and from the in-app toggle if either uses it. Click in your draft, hold the key while speaking and release. The full installer preserves this choice. On macOS 14.2 and later, the running relay can temporarily select ABC while Codex inserts text, then restore the original input method.
 
 On your first launch, the language picker follows your Mac’s display language. Choose “Read in” for screen translations and “Reply in” for dictated drafts. Type to search or scroll the lists, then click Save. If you're upgrading, your existing choices carry over. Open “Translation languages…” in the waveform menu to change them.
 

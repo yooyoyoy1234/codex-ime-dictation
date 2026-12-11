@@ -1,6 +1,6 @@
 import AppKit
 
-// Compile alongside TargetLanguagePicker.swift and TranslationEngine.swift.
+// Compile with translator sources except RelayApp.swift.
 @main
 struct TargetLanguageSearchTest {
     static func expect(_ condition: @autoclosure () -> Bool, _ message: String) {

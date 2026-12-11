@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// Compile with translator/RightHandShortcut.swift. Events go directly to the
+// Compile with RightHandShortcut.swift and SystemHotKeys.swift. Events go directly to the
 // listener's normal handler. No events are posted to the OS and no mic is opened.
 @main enum RightHandShortcutHoldTest {
     @MainActor static func main() {

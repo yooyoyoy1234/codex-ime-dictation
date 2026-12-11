@@ -13,10 +13,10 @@ dest="${skills:a}/$skill"
 bundle='Codex Dictation Relay.app'
 app="${apps:a}/$bundle"
 receipt=.codex-ime-installed.sha256
-files=(SKILL.md agents/openai.yaml scripts/agent_bridge.py scripts/keymap.js scripts/setup.zsh scripts/build-relay.zsh scripts/install-voice-languages.zsh
+files=(SKILL.md agents/openai.yaml scripts/agent_bridge.py scripts/build-relay.zsh scripts/install-voice-languages.zsh
        translator/RelayApp.swift translator/RegionOverlay.swift translator/LiveScreenTranslation.swift translator/ScreenTranslation.swift translator/SpeechRevision.swift translator/TargetLanguagePicker.swift translator/TranslationEngine.swift
-       translator/CodexTranslation.swift translator/DraftDestination.swift translator/GlobalDictationCompatibility.swift
-       translator/HoldSpeech.swift translator/RightHandShortcut.swift translator/ScreenReader.swift translator/WelcomeWindow.swift
+       translator/CodexTranslation.swift translator/DraftDestination.swift
+       translator/HoldSpeech.swift translator/RightHandShortcut.swift translator/SystemHotKeys.swift translator/ShortcutWindow.swift translator/ScreenReader.swift translator/WelcomeWindow.swift
        translator/VoiceMessageAudio.swift translator/MultilingualVoice.swift translator/WhatsAppVoice.swift translator/VoiceMessageDownload.swift translator/VoiceMessageArchive.swift translator/IncomingVoice.swift translator/VoiceMessageBubble.swift translator/VoiceMessageWindow.swift)
 [[ -d "$src/translator/Localizations" && ! -L "$src/translator/Localizations" ]] || fail 'Missing localization resources.'
 for resource in "$src"/translator/Localizations/*.strings; do
@@ -101,7 +101,7 @@ for rel in "${files[@]}"; do
 done
 valid_app "$pkg/$bundle" || fail "安裝包缺少有效嘅 $bundle。請先解壓整個 ZIP。"
 release=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$pkg/$bundle/Contents/Info.plist")
-[[ $release == 27 ]] || fail 'Please extract the complete 6.2 Beta 13 Mac package before installing.'
+[[ $release == 29 ]] || fail 'Please extract the complete 6.2 Beta 15 Mac package before installing.'
 /bin/mkdir -p "${dest:h}" "${app:h}"
 lock="${dest:h}/.install-$skill.lock"
 /bin/mkdir "$lock" 2>/dev/null || fail "安裝位置暫時未能使用。請等上一次安裝完成，再檢查 $lock。"
@@ -167,6 +167,21 @@ if [[ -e $dest || -L $dest ]]; then
     done
   fi
   /usr/bin/ditto "$dest" "$skill_stage/new"
+  # Retire only installer-owned, unmodified files, in the staged copy.
+  # Local edits and unrecognised files survive upgrades.
+  for rel in scripts/setup.zsh scripts/keymap.js translator/GlobalDictationCompatibility.swift; do
+    old="$skill_stage/new/$rel"
+    [[ -f "$old" && ! -L "$old" ]] || continue
+    expected=""
+    if [[ -f "$dest/$receipt" ]]; then
+      expected=$(/usr/bin/awk -v name="$rel" '$2 == name {print $1}' "$dest/$receipt")
+    else
+      expected="${v1[$rel]-}"
+    fi
+    if [[ -n "$expected" && "$(digest "$old")" == "$expected" ]]; then
+      /bin/rm -f "$old"
+    fi
+  done
   skill_mode=2 # RENAME_SWAP (retain previous directory until both commits succeed)
 else
   /bin/mkdir "$skill_stage/new"
@@ -179,7 +194,7 @@ for rel in "${files[@]}"; do
   print -r -- "$(digest "$src/$rel")  $rel"
 done > "$skill_stage/receipt"
 /bin/mv -f "$skill_stage/receipt" "$skill_stage/new/$receipt"
-/bin/chmod 700 "$skill_stage/new/scripts/setup.zsh" "$skill_stage/new/scripts/build-relay.zsh"
+/bin/chmod 700 "$skill_stage/new/scripts/build-relay.zsh"
 
 app_changed=1
 if [[ -e $app || -L $app ]]; then
@@ -209,24 +224,10 @@ fi
 if (( app_changed )); then publish "$app_stage/new.app" "$app" "$app_mode"; fi
 both_committed=1
 
-# The standalone app and MCP work without Codex. Only an existing Codex installation needs its native dictation binding.
-result=""
-if [[ ${1:-} != --standalone && ( -d "${CODEX_HOME:-$HOME/.codex}" || -d '/Applications/ChatGPT.app' || -d '/Applications/Codex.app' || -d "$HOME/Applications/Codex.app" ) ]]; then
-  map="${CODEX_HOME:-$HOME/.codex}/keybindings.json"
-  if [[ -f $map && "$(/usr/bin/osascript -l JavaScript "$dest/scripts/keymap.js" native-hold "$map")" == selected ]]; then
-    print -r -- "已沿用你揀嘅右 Option 長按聽寫。"
-  else
-    result=$(/bin/zsh "$dest/scripts/setup.zsh" apply) ||
-      fail "Skill 同聽寫翻譯 App 已安裝。右 Option 設定未完成，請按上面提示處理。"
-    print -r -- "$result"
-    if [[ $result == *'已加入輸入框錄音快捷鍵。'* ]]; then
-      print -r -- "首次設定原文鍵後，請用 ⌘Q 退出再開 Codex。"
-    fi
-  fi
-fi
-print -r -- '第一次開助手請揀語言、按儲存，並批准輔助使用同輸入監察。重開 ChatGPT 或 Codex 後，請確認聲音設定入面嘅長按聽寫係右 Option。'
-print -r -- "左 Control＋左 Option 圈選或停止畫面翻譯。"
-print -r -- "右 ⌥ 輸入原文；按住右 ⌘＋右 ⌥ 講嘢，放手就會輸入譯文。"
+# The app owns only its own shortcuts. Existing Codex settings stay untouched.
+print -r -- '安裝完成。首次開啟請揀語言，波形選單可以自訂快捷鍵同檢查權限。'
+print -r -- '新版唔會切換輸入法，亦唔會改 Codex 快捷鍵。原生聽寫請喺 Codex 設定。'
+print -r -- '預設按住右 Command＋右 Option 輸入譯文，左 Control＋左 Option 圈選或停止畫面翻譯。'
 print -r -- "Choose your reading and reply languages in the menu bar. App: $app"
 if [[ ${CODEX_IME_NO_LAUNCH:-0} != 1 ]]; then
   relaunch=0

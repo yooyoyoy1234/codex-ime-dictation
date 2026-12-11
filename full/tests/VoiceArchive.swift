@@ -3,7 +3,7 @@ import CryptoKit
 
 // All contacts, timestamps and bytes in this test are synthetic.
 @main enum VoiceArchiveTest {
-    static func main() async throws {
+    @MainActor static func main() async throws {
         let fm = FileManager.default
         let sandbox = try VoiceMessageWorkspace()
         defer { withExtendedLifetime(sandbox) {} }
