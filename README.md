@@ -1,22 +1,21 @@
 # Codex IME Dictation
 
-保持速成，用 Codex 內置聽寫直接出字喺聊天草稿。Use native Codex dictation while keeping your usual keyboard input source. Tested with Hong Kong Quick Cangjie (速成).
+> **純聽寫 Skill 已停止開發 · 2026-12-12**
+> 實測 Codex 原生聽寫已解決我哋遇到嘅 Mac 速成出字問題。只想用速成講廣東話，可以先用內置聽寫，毋須另外安裝純 Skill。舊版保留喺[歷史檔案](dictation-only/README.md)。完整版同 Windows 測試版不受影響。
+>
+> **Dictation-only Skill retired.** Native Codex dictation now works with Hong Kong Quick Cangjie in our Mac test. The [archive](dictation-only/README.md) preserves the original downloads. This change applies only to the standalone Skill.
+
+## 用速成講廣東話
+
+喺 Codex 聽寫設定啟用全域聽寫，將長按快捷鍵設為右 Option。保持「速成」，點入聊天框，撳住右 Option 講廣東話，放手後檢查草稿。
+
+## 聽寫及翻譯工具 · Downloads
 
 | Choose a download | What you get |
 | --- | --- |
-| [純聽寫 · Dictation only](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13-hold-fix/Codex-Dictation-Only-Hold-Fix.zip) | A small Codex skill that configures right Option for native dictation. |
 | [聽寫＋翻譯 · Mac Beta 13 · MacBook 快捷鍵版](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-13-macbook/Codex-IME-Dictation-Beta-13-MacBook.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
 | [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
-## 純聽寫點用
-
-1. 下載上面「純聽寫」，解壓後雙擊 **Install.command**。
-2. 用 ⌘Q 退出再開 Codex。喺 Codex 設定啟用全域聽寫。
-3. 保持速成，點一下聊天框。長按鍵盤右邊嘅 **Option**，講完放手，文字就會入草稿。
-
-兩版都已修正右 Option 重複綁定。純 Skill 只設定原生聽寫快捷鍵。如果用速成錄到音但冇字，請揀上面嘅完整版，儲存語言設定並批准輔助使用同輸入監察。
-
-To install, extract the chosen ZIP and double-click **Install.command**. Quit and reopen the Codex desktop app, enable global dictation in Codex settings, focus the composer and hold **right Option** while speaking and release to insert text. To restore the previous shortcut, ask Codex to use the installed skill to undo the change.
 
 ## 完整翻譯版
 
