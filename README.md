@@ -13,20 +13,24 @@
 
 | Choose a download | What you get |
 | --- | --- |
-| [聽寫＋翻譯 · Mac Beta 15 · 自訂快捷鍵](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-15/Codex-IME-Dictation-Beta-15-Mac.zip) | Mac menu bar app for dictation, translated drafts, live screen translation and inline WhatsApp voice message translation. |
+| [聽寫＋翻譯 · Mac Beta 16 Preview](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-16/Codex-IME-Dictation-Beta-16-Preview-Mac.zip) | Mac menu bar app for dictation, translated drafts, live screen translation, WhatsApp voice messages and optional Agent Connect setup. |
 | [Windows x64 · Experimental](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/download/desktop-beta-1/Screen-Translate-Windows-x64-beta.1.zip) | Standalone live screen translation and voice drafts. Bundled offline models, approximately 1.17 GB. |
 
 
-[Beta 15 發佈說明及 SHA-256](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/tag/desktop-beta-15) · [快速使用說明](full/由此開始%20-%20快速使用說明.txt)
+[Beta 16 發佈說明及 SHA-256](https://github.com/yooyoyoy1234/codex-ime-dictation/releases/tag/desktop-beta-16) · [快速使用說明](full/由此開始%20-%20快速使用說明.txt)
 
 ## 完整翻譯版
 
-**Mac 6.2 Beta 15** 已移除聽寫期間自動轉換輸入法嘅功能。安裝同升級都唔會改 Codex 快捷鍵。波形選單提供「自訂快捷鍵…」、「權限與快捷鍵」同「複製上次結果」。英文字母同數字可配 Control 或 Command，F1–F12 亦可單用。詳見[使用說明](full/使用說明.txt)及[開發路線](full/ROADMAP.md)。
+**Mac 6.2 Beta 16 Preview** 加入 [Agent Connect](full/Agent%20Connect.md)，亦修正咗廣東話問路時將「最近」誤譯做 *recently* 嘅問題。
 
-Mac Beta 15 leaves your input method and native Codex bindings untouched. It adds customizable shortcuts, permission checks and recovery for drafts that could not be inserted.
+1. **講嘢出翻譯草稿**　解壓 ZIP，雙擊「安裝.command」，揀好回覆語言。點入聊天框，撳住右 Command＋右 Option 講嘢，放手後檢查譯文，再自行傳送。用快捷鍵毋須連接 Agent。
+2. **叫 Agent 主動翻譯**　雙擊「連接 Agent.command」，揀你用緊嘅客戶端。提供 Grok CLI、Gemini CLI、Cursor、Claude Desktop、VS Code 同 Codex CLI 六款設定範本，亦可以複製通用 MCP 設定。建議用 Python 3.11 或以上。
 
+我哋用廣東話測試錄音，保持「速成」，喺 Grok Bot、Muse 同 Cursor 嘅聊天框驗證咗原文同英文譯文寫入。測試未涵蓋實體快捷鍵同咪高峰收音。其他 App 嘅支援視乎輸入框實作。
 
-解壓 ZIP，雙擊「安裝.command」，揀好語言後按「儲存」。按住右 Command＋右 Option 講嘢，放手後譯文會填入原本嘅輸入框。已測試 macOS 原生同 WebKit 文字框，其他 App 嘅支援視乎輸入框實作。
+安裝同升級都唔會轉輸入法或改 Codex 快捷鍵。喺選單列波形可以自訂快捷鍵、檢查權限同複製上次結果。詳見[使用說明](full/使用說明.txt)及[開發路線](full/ROADMAP.md)。
+
+**Mac 6.2 Beta 16 Preview** adds optional [Agent Connect setup](full/Agent%20Connect.md) and improves English translations of Cantonese directions. Install with **Install.command**. Hold right Command + right Option in a text field to dictate a translated draft. No MCP setup is needed for keyboard shortcuts. We verified draft insertion in Grok Bot, Muse and Cursor with prerecorded Cantonese speech. Live microphone capture and physical shortcuts still need testing in each app.
 
 可以喺 WhatsApp 語音泡泡下面睇譯文，唔使播錄音。喺選單列波形開啟「自動翻譯新收到嘅 WhatsApp 語音」，打開對話，見到新收到嘅語音就會自動翻譯。舊語音可以移滑鼠上去撳「譯」。譯過嘅語音會喺你部 Mac 按對話分夾儲存。第一次取得音檔時，WhatsApp 儲存選單可能會短暫出現。
 
